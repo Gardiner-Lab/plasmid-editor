@@ -37,6 +37,26 @@ and the project uses [semantic versioning](https://semver.org/).
   rather than the string "0", so the commonest level of all could go missing.
 - **The Golden Gate check reads the sequence's own topology.** It digested as though every sequence
   were circular, which only went unnoticed because a linear one was turned away before reaching it.
+- **An open but empty sequence is no longer called closed.** The pane said "No sequence open."
+  whenever the length was zero, so the document New had just given you said nothing was open and
+  never mentioned that you can type into it. The two now read differently, on the map as well.
+- **"Next" in the Find panel starts out of reach.** It was clickable from the moment the page
+  loaded and, with no search run, did nothing at all and said nothing. It is enabled once a search
+  has found something, and the two find inputs now have names a screen reader can read.
+
+### Changed
+- **The toolbar shows what you reach for and puts the rest one click away.** Twenty-six controls at
+  the same weight read as one wall of words, and it wrapped onto a second row even on a wide
+  screen. New, Open and Save stay out in the open; the rest are grouped into File, Edit, Sequence
+  and Show menus, and Sequence/Map became a single pair. Ten things along one row now, nothing
+  removed. A menu closes when another opens, on Escape, or when you click elsewhere, and a view
+  toggle leaves it open so several can be set at once.
+- Everything along the toolbar is the same height, so the row lines up: "Open" is a `<label>` and
+  had inherited a form label's bottom margin, the undo and redo glyphs were shorter than their
+  neighbours, and the Sequence/Map pair carried its own border on top of the buttons inside it.
+- **Every keyboard shortcut the editor has is written down.** Eight were bound and only Ctrl+Z was
+  documented anywhere; Ctrl+A had no button either, so it could only be guessed at. The help page
+  lists all eight, and Paste now names Ctrl+V on itself as the other edit actions do.
 
 ## [0.29.1] - 2026-11-21
 
