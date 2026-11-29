@@ -180,13 +180,21 @@ def test_contributing_links_for_future_edits(user_client, moclo_parts_db, rand_d
     status = user_client.get(f'/api/sequences/{sid}/moclo').get_json()
     assert status['linked'] is True and status['id'] == part_id
 
-    # A later edit of the source plasmid reaches the part it became.
-    edited = 'GGTCTCA' + 'AATG' + rand_dna(500) + 'GCTT' + 'TGAGACC' + rand_dna(2000)
+    # A later edit of the source plasmid reaches the part it became -- as the insert the
+    # plasmid releases, not as the whole plasmid. Writing the document back wholesale left a
+    # part holding an entire plasmid, with the plasmid's first and last four bases stored as
+    # its fusion sites, so it matched nothing and silently stopped assembling.
+    new_insert = rand_dna(500)
+    edited = 'GGTCTCA' + 'AATG' + new_insert + 'GCTT' + 'TGAGACC' + rand_dna(2000)
     r = user_client.put(f'/api/sequences/{sid}', json={'document': {
         'name': 'pNew', 'sequence': edited, 'circular': True, 'features': []}})
     assert r.status_code == 200, r.get_json()
     row = _read_moclo_part(moclo_parts_db['parts'], part_id)
-    assert row['sequence'] == edited.upper()
+    assert row['sequence'] == ('AATG' + new_insert + 'GCTT').upper()
+    assert row['sequence'] != edited.upper(), 'a part is not the whole plasmid it came out of'
+    assert (row['overhang_5prime'], row['overhang_3prime']) == ('AATG', 'GCTT')
+    # `size` is the molecule you pipette, so it follows the donor.
+    assert row['size'] == len(edited)
 
 
 def test_content_hash_ignores_feature_order(moclo_parts_db):
@@ -197,3 +205,115 @@ def test_content_hash_ignores_feature_order(moclo_parts_db):
             == moclo_bridge.content_hash('n', 'ACGT', list(reversed(a))))
     assert (moclo_bridge.content_hash('n', 'ACGT', a)
             != moclo_bridge.content_hash('n', 'ACGA', a))
+
+
+# --- a part, or the donor it came from ---------------------------------------------------
+
+# A `parts` row holds the released insert with its two fusion sites. Two kinds of editor
+# document can be linked to one: the part itself (imported) or the donor it was contributed
+# from. Only the first is written back as it stands.
+
+def test_an_imported_part_is_written_back_as_it_stands(user_client, moclo_parts_db, rand_dna):
+    """It carries no Type IIS sites -- they were cut away -- so it is the row, not a donor."""
+    _insert_moclo_part(moclo_parts_db['parts'], 'AATG' + rand_dna(200) + 'GCTT')
+    seq = _import_part(user_client)
+    assert seq['circular'] is False, 'a part is linear: the insert with its fusion sites'
+
+    edited = 'AATG' + rand_dna(260) + 'GCTT'
+    r = user_client.put(f"/api/sequences/{seq['id']}", json={'document': {
+        'name': 'pPart', 'sequence': edited, 'circular': False, 'features': []}})
+    assert r.status_code == 200, r.get_json()
+    row = _read_moclo_part(moclo_parts_db['parts'])
+    assert row['sequence'] == edited.upper(), 'the part itself goes back whole'
+    assert (row['overhang_5prime'], row['overhang_3prime']) == ('AATG', 'GCTT')
+
+
+def test_a_linear_donor_can_be_contributed_and_keeps_its_fragment_size(
+        user_client, moclo_parts_db, rand_dna):
+    """
+    A Level 0 module often arrives as synthesised DNA or a PCR product rather than in a
+    vector. It used to be refused outright ("a MoClo part is a circular plasmid").
+    """
+    insert = rand_dna(300)
+    donor = rand_dna(20) + 'GGTCTCA' + 'AATG' + insert + 'GCTT' + 'TGAGACC' + rand_dna(20)
+    r = user_client.post('/api/sequences', json={
+        'document': model.make_document('L0 fragment', donor, False), 'golden_gate': True})
+    sid = r.get_json()['sequence']['id']
+
+    c = user_client.post(f'/api/sequences/{sid}/contribute',
+                         json={'lab_source': 'Weber', 'metadata': {'level': 0}})
+    assert c.status_code == 201, c.get_json()
+    part_id = c.get_json()['contributed']['part_id']
+
+    row = _read_moclo_part(moclo_parts_db['parts'], part_id)
+    assert row['sequence'] == ('AATG' + insert + 'GCTT').upper()
+    assert (row['overhang_5prime'], row['overhang_3prime']) == ('AATG', 'GCTT')
+    # What you pipette is the fragment, so that is the size the reaction calculator gets.
+    assert row['size'] == len(donor)
+    # A level of 0 arriving as a number used to be dropped as falsy.
+    assert row['level'] == '0'
+    assert 'linear' in (row['comments'] or '')
+
+
+# --- the assembly sites a part must not carry --------------------------------------------
+
+# Writing straight to the shared database skipped the check the MoClo tool applies on its own
+# upload form, so the editor could contribute a part MoClo itself would have turned away: it
+# went in as Level 0 with a BpiI site inside it, and would have been cut apart at Level 2.
+
+def _donor_with(insert, rand_dna):
+    return 'GGTCTCA' + 'AATG' + insert + 'GCTT' + 'TGAGACC' + rand_dna(500)
+
+
+def _contribute(user_client, donor, **meta):
+    r = user_client.post('/api/sequences', json={
+        'document': model.make_document('pGap', donor, True), 'golden_gate': True})
+    sid = r.get_json()['sequence']['id']
+    return sid, user_client.post(f'/api/sequences/{sid}/contribute',
+                                 json={'lab_source': 'Weber', 'metadata': meta})
+
+
+def test_a_part_with_an_internal_bpii_site_is_refused(user_client, moclo_parts_db, rand_dna):
+    donor = _donor_with(rand_dna(150) + 'GAAGAC' + rand_dna(150), rand_dna)
+    _, r = _contribute(user_client, donor, level=0)
+    assert r.status_code == 400, r.get_json()
+    message = r.get_json()['error']
+    assert 'BpiI restriction site(s) found at position(s)' in message
+    assert 'internal restriction sites' in message
+
+
+def test_an_internal_site_is_refused_when_no_level_is_given(user_client, moclo_parts_db, rand_dna):
+    """MoClo checks a part whose level is unspecified, so the bridge must too."""
+    donor = _donor_with(rand_dna(150) + 'GTCTTC' + rand_dna(150), rand_dna)
+    _, r = _contribute(user_client, donor)
+    assert r.status_code == 400
+    assert 'BpiI' in r.get_json()['error']
+
+
+def test_a_level_1_construct_may_carry_the_sites_level_2_needs(user_client, moclo_parts_db, rand_dna):
+    """A Level 1 part is meant to carry BpiI sites; refusing it would be wrong."""
+    insert = rand_dna(150) + 'GAAGAC' + rand_dna(150)
+    _, r = _contribute(user_client, _donor_with(insert, rand_dna), level=1)
+    assert r.status_code == 201, r.get_json()
+    row = _read_moclo_part(moclo_parts_db['parts'], r.get_json()['contributed']['part_id'])
+    assert row['level'] == '1' and 'GAAGAC' in row['sequence']
+
+
+def test_a_clean_part_still_goes_in(user_client, moclo_parts_db, rand_dna):
+    insert = rand_dna(300)
+    _, r = _contribute(user_client, _donor_with(insert, rand_dna), level=0)
+    assert r.status_code == 201, r.get_json()
+
+
+def test_an_assembly_site_cannot_be_edited_into_a_part_afterwards(
+        user_client, moclo_parts_db, rand_dna):
+    """Clean when contributed, then a BpiI site edited in: the write-back must refuse it."""
+    _insert_moclo_part(moclo_parts_db['parts'], 'AATG' + rand_dna(200) + 'GCTT')
+    seq = _import_part(user_client)
+    spoiled = 'AATG' + rand_dna(100) + 'GAAGAC' + rand_dna(100) + 'GCTT'
+    r = user_client.put(f"/api/sequences/{seq['id']}", json={'document': {
+        'name': 'pPart', 'sequence': spoiled, 'circular': False, 'features': []}})
+    assert r.status_code >= 400, r.get_json()
+    assert 'BpiI' in str(r.get_json())
+    # The library still holds the part as it was.
+    assert 'GAAGAC' not in _read_moclo_part(moclo_parts_db['parts'])['sequence']

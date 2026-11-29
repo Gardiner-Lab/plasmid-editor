@@ -1779,6 +1779,9 @@ const Editor = {
         el('span', { class: 'mono' }, ins.overhang_3prime),
         best.standard_moclo ? ' (standard MoClo fusion sites)' : ' (non-standard fusion sites)'),
       el('div', { class: 'hint' },
+        best.topology === 'linear'
+          ? `From this linear ${fmt(this.doc.sequence.length)} bp fragment, which is what gets pipetted. `
+          : '',
         `Suggested part type: ${result.suggested_part_type}. `,
         `${(result.suggested_features || []).length} feature(s) would travel with the part.`),
       el('div', { class: 'btn-group', style: 'margin-top:.5rem' },

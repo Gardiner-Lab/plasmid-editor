@@ -74,7 +74,11 @@ def user_client(client):
 def rand_dna():
     rng = random.Random(7)
 
-    def make(n, avoid=('GAATTC', 'GGTCTC', 'GAGACC', 'GGATCC', 'CGTCTC', 'GAGACG')):
+    # BpiI (GAAGAC/GTCTTC) belongs here with BsaI and BsmBI: a MoClo part must not carry an
+    # assembly site, and over a few hundred random bases one turns up often enough that
+    # leaving it out made filler DNA that no Level 0 part could legally have.
+    def make(n, avoid=('GAATTC', 'GGTCTC', 'GAGACC', 'GGATCC', 'CGTCTC', 'GAGACG',
+                       'GAAGAC', 'GTCTTC')):
         while True:
             s = ''.join(rng.choice('ACGT') for _ in range(n))
             if not any(a in s for a in avoid):

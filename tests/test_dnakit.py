@@ -703,3 +703,62 @@ def test_ligation_records_each_join():
     assert [j['left'] for j in js] == ['vec', 'ins'] and [j['right'] for j in js] == ['ins', 'vec']
     # Each join is where the next fragment starts, and the last one closes the circle.
     assert [j['at'] for j in js] == [prod['assembly'][1]['start'], len(prod['sequence'])]
+
+
+# --- Golden Gate: a linear donor as well as a plasmid ----------------------
+
+# A Level 0 module often arrives as synthesised DNA, a PCR product or annealed oligos rather
+# than inside a vector. The digest is the same either way, but a linear sequence used to be
+# refused outright ("a MoClo part is a circular plasmid"), so such a part could not be
+# contributed to the library at all.
+
+_BODY = 'ATGGCTAGCAAAGGAGAAGAACTTTTCACTGGAGTTGTCCCAATTCTTGTTGAATTAGATGGTGATGTTAATGGG'
+# BsaI cuts GGTCTCN^NNNN; GAGACC is the same site read on the other strand.
+_CORE = 'GGTCTC' + 'A' + 'AATG' + _BODY + 'CGCT' + 'T' + 'GAGACC'
+
+
+def _gg(seq, circular, enzyme='BsaI'):
+    from dnakit import goldengate
+    return goldengate.analyze(model.make_document('pL0', seq, circular), [enzyme])
+
+
+def test_a_linear_donor_releases_the_same_part_as_the_plasmid():
+    linear = _gg('T' * 10 + _CORE + 'A' * 10, False)
+    circular = _gg(_CORE + 'G' * 300, True)
+
+    assert linear['ready'], [c['reason'] for c in linear['candidates']]
+    assert circular['ready']
+    a, b = linear['best']['insert'], circular['best']['insert']
+    for key in ('part_sequence', 'part_length', 'overhang_5prime', 'overhang_3prime'):
+        assert a[key] == b[key], key
+    assert linear['best']['standard_moclo'] and linear['best']['topology'] == 'linear'
+    assert circular['best']['topology'] == 'circular'
+    # What is thrown away is the two arms, not a vector. The cut leaves the 3' overhang at the
+    # head of the right arm (part_sequence adds it back), so the arms are 10+GGTCTCA = 17 and
+    # CGCT+T+GAGACC+10 = 21.
+    assert linear['best']['backbone_length'] is None
+    assert linear['best']['flanking_length'] == 17 + 21
+    assert linear['best']['flanking_length'] == 117 - a['length']
+
+
+def test_sites_pointing_outwards_on_a_linear_donor_release_nothing():
+    """Then both recognition sequences stay on the middle piece, so there is no clean insert."""
+    outward = 'T' * 10 + 'GAGACC' + 'A' + _BODY + 'T' + 'GGTCTC' + 'A' * 10
+    result = _gg(outward, False)
+    assert not result['ready']
+    assert 'clean insert' in result['candidates'][0]['reason']
+    assert 'point inwards' in result['candidates'][0]['reason']
+
+
+def test_one_site_on_a_linear_donor_is_still_refused():
+    result = _gg('T' * 10 + 'GGTCTC' + 'A' + 'AATG' + _BODY + 'A' * 10, False)
+    assert not result['ready']
+    assert '1 sites found' in result['candidates'][0]['reason']
+
+
+def test_a_linear_donor_with_a_site_inside_the_part_is_refused():
+    # Three sites, so it never reaches the insert check.
+    busy = 'T' * 10 + 'GGTCTC' + 'A' + 'AATG' + _BODY + 'GGTCTCA' + 'CGCT' + 'T' + 'GAGACC' + 'A' * 10
+    result = _gg(busy, False)
+    assert not result['ready']
+    assert 'exactly 2' in result['candidates'][0]['reason']

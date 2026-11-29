@@ -206,6 +206,54 @@ class ContributionError(ValueError):
     pass
 
 
+# BsaI and BpiI are the two enzymes traditional plant MoClo assembles with, each written here
+# both ways round. BsmBI/Esp3I (CGTCTC/GAGACG) is deliberately absent: it is not used by that
+# system, so the MoClo tool reports it rather than refusing, and so does this.
+_MOCLO_ENZYME_SITES = (('BsaI', ('GGTCTC', 'GAGACC')), ('BpiI', ('GAAGAC', 'GTCTTC')))
+
+
+def _internal_site_error(sequence: str, level: Any) -> Optional[str]:
+    """
+    Why this part cannot go in the library, or None when it can.
+
+    The MoClo tool refuses a part carrying internal BsaI/BpiI sites, because those sites are
+    what assembly cuts with: one inside a part means the part is cut up during the reaction.
+    Writing straight to the shared database skipped that check, so the editor could contribute
+    a part the MoClo tool's own upload form would have turned away -- it went in as Level 0
+    with a BpiI site inside it and would have been cut apart at Level 2.
+
+    Level 1 and above are exempt, as they are there: a Level 1 part is *meant* to carry the
+    BpiI sites that Level 2 assembly uses.
+    """
+    if not sequence:
+        return None
+    try:
+        if level not in (None, '') and int(str(level).strip()) >= 1:
+            return None
+    except (TypeError, ValueError):
+        pass          # an unreadable level is treated as unspecified, and so is checked
+
+    seq = sequence.upper()
+    found = []
+    for enzyme, sites in _MOCLO_ENZYME_SITES:
+        hits = []
+        for site in sites:
+            at = seq.find(site)
+            while at != -1:
+                hits.append((at, site))
+                at = seq.find(site, at + 1)
+        if hits:
+            where = ', '.join(f'{at + 1} ({site})' for at, site in sorted(hits))
+            found.append(f'{enzyme} restriction site(s) found at position(s): {where}')
+    if not found:
+        return None
+    return ('this part contains internal restriction sites that will interfere with MoClo '
+            'assembly:\n' + '\n'.join(found)
+            + '\n\nMoClo parts must not contain internal BsaI (GGTCTC/GAGACC) or BpiI '
+              '(GAAGAC/GTCTTC) sites. If this is a Level 1 or Level 2 construct, which is '
+              'meant to carry them, set the MoClo level when you contribute it.')
+
+
 def contribute_part(doc: Dict[str, Any], contributor: str, lab_source: str,
                     part_type: Optional[str] = None, name: Optional[str] = None,
                     enzyme: Optional[str] = None, description: Optional[str] = None,
@@ -247,6 +295,10 @@ def contribute_part(doc: Dict[str, Any], contributor: str, lab_source: str,
 
     features = goldengate.moclo_features(doc, insert['start'], insert['part_length'])
     meta = dict(metadata or {})
+    # The same rule the MoClo tool applies to a part uploaded on its own form.
+    refusal = _internal_site_error(sequence, meta.get('level'))
+    if refusal:
+        raise ContributionError(refusal)
     conn = _connect(path, read_only=False)
     try:
         if not _table_exists(conn, 'parts'):
@@ -269,15 +321,25 @@ def contribute_part(doc: Dict[str, Any], contributor: str, lab_source: str,
             'lab_source': lab_source.strip(),
             'contributor': contributor,
             'description': (description if description is not None else doc.get('description')) or None,
+            # The molecule you pipette, which is what the MoClo reaction calculator works
+            # from: the whole plasmid the part is supplied in, or, for a linear donor
+            # (synthesised DNA, a PCR product, annealed oligos), the fragment itself.
             'size': len(doc['sequence']),
             'features': json.dumps(features) if features else None,
-            'comments': f"Contributed from the Sequence Editor; insert released by {best['enzyme']}.",
+            'comments': (f"Contributed from the Sequence Editor; insert released by {best['enzyme']}"
+                         + (f"; supplied as a linear {len(doc['sequence'])} bp fragment."
+                            if not doc.get('circular')
+                            else f" from a {len(doc['sequence'])} bp plasmid.")),
         }
         for key in ('plasmid_id', 'location_80', 'location_96_plate', 'antibiotic', 'level', 'unit',
                     'donor_organism', 'reference', 'host_strain', 'sequenced', 'ori_ecoli', 'ori_agro',
                     'primer_for_seq'):
-            if meta.get(key):
-                row[key] = str(meta[key])
+            value = meta.get(key)
+            # `if meta.get(key)` dropped a level of 0 -- the commonest level there is -- whenever
+            # it arrived as the number 0 rather than the string "0". Blank still means "not given".
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+            row[key] = str(value).strip()
         row = {k: v for k, v in row.items() if k in cols}
         placeholders = ', '.join('?' for _ in row)
         conn.execute(f'INSERT INTO parts ({", ".join(row)}) VALUES ({placeholders})', list(row.values()))
@@ -421,13 +483,38 @@ def push_to_moclo(link: str, doc: Dict[str, Any], expected_hash: Optional[str],
             'was last synced', current)
 
     sequence = (doc['sequence'] or '').upper()
+    part_size = None
     if kind == 'part':
+        # A `parts` row holds the released insert with its two fusion sites -- not a plasmid.
+        # Two kinds of document can be linked to one: the part itself (imported, so the
+        # document IS the row) or the donor it was contributed from (a plasmid or a linear
+        # fragment, so the document is much larger and the part is only a piece of it).
+        # Writing the document back wholesale turned the second kind into a part holding an
+        # entire plasmid, with the donor's first and last four bases stored as its fusion
+        # sites -- which matches nothing, so the part silently stopped assembling.
+        #
+        # Which it is can be read off the sequence: a donor still carries the two Type IIS
+        # sites that release the insert, while the part itself does not (they were cut away).
+        analysis = goldengate.analyze(doc)
+        if analysis['best']:
+            insert = analysis['best']['insert']
+            # The donor is what you pipette, so its whole length stays the part's size.
+            part_size = len(sequence)
+            sequence = insert['part_sequence'].upper()
+            features = goldengate.moclo_features(doc, insert['start'], insert['part_length'])
+        else:
+            features = _moclo_features(doc)
         if any(b not in 'ATCG' for b in sequence):
             raise ContributionError('a MoClo part must be unambiguous A/T/C/G')
         if len(sequence) < 8:
             raise ContributionError('a MoClo part must be at least 8 bp')
-
-    features = _moclo_features(doc)
+        # Checked on the way back too, or an assembly site could be edited into a part that
+        # was clean when it was contributed. The level is the one the part already carries.
+        refusal = _internal_site_error(sequence, (current['row'] or {}).get('level'))
+        if refusal:
+            raise ContributionError(refusal)
+    else:
+        features = _moclo_features(doc)
     conn = _connect(path, read_only=False)
     try:
         cols = set(_columns(conn, table))
@@ -452,12 +539,17 @@ def push_to_moclo(link: str, doc: Dict[str, Any], expected_hash: Optional[str],
             update['metadata'] = json.dumps(meta)
 
         # A part is stored as its insert with both fusion sites, so its
-        # overhangs are simply its first and last four bases.
+        # overhangs are simply its first and last four bases. `sequence` is the insert by
+        # this point whether the document was the part or the donor it came from.
         if kind == 'part':
             if 'overhang_5prime' in cols:
                 update['overhang_5prime'] = sequence[:4]
             if 'overhang_3prime' in cols:
                 update['overhang_3prime'] = sequence[-4:]
+            # Keep the size of the donor in step with it, since that is the molecule the
+            # MoClo reaction calculator works from.
+            if part_size is not None and 'size' in cols:
+                update['size'] = part_size
         elif 'size' in cols:
             update['size'] = len(sequence)
 

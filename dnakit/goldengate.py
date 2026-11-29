@@ -48,20 +48,28 @@ def analyze(doc: Dict[str, Any], enzymes: Optional[List[str]] = None) -> Dict[st
         sites = find_sites(seq, [enzyme], circular)
         if not sites:
             continue
-        result = {'enzyme': enzyme, 'site_count': len(sites), 'ready': False, 'reason': ''}
+        result = {'enzyme': enzyme, 'site_count': len(sites), 'ready': False, 'reason': '',
+                  'topology': 'circular' if circular else 'linear'}
         if len(sites) != 2:
             result['reason'] = f'{len(sites)} sites found; a part needs exactly 2'
             candidates.append(result)
             continue
-        if not circular:
-            result['reason'] = 'sequence is linear; a MoClo part is a circular plasmid'
-            candidates.append(result)
-            continue
-        frags = digest(seq, [enzyme], True)
+        # A linear donor is accepted as well as a plasmid. A Level 0 module often arrives as
+        # synthesised DNA, a PCR product or annealed oligos rather than in a vector, and the
+        # digest is the same either way: two sites pointing inwards release one insert with a
+        # 4 bp overhang at each end. The topology only changes how the pieces fall out --
+        # a plasmid cut twice gives two fragments, a linear donor three, its two arms keeping
+        # one original blunt end each, so only the middle piece has an overhang at both ends.
+        frags = digest(seq, [enzyme], circular)
         inserts = [f for f in frags if f['left'] and f['right']
                    and not find_sites(f['top'], [enzyme], False)]
-        if len(frags) != 2 or not inserts:
-            result['reason'] = 'the two sites do not release a clean insert'
+        if len(frags) != (2 if circular else 3) or not inserts:
+            # Sites pointing outwards leave both recognition sequences on the middle piece,
+            # which is what the find_sites filter above rejects.
+            result['reason'] = ('the two sites do not release a clean insert'
+                                + ('' if circular else
+                                   '; on a linear sequence they must point inwards, at each '
+                                   'end of the part'))
             candidates.append(result)
             continue
         # Of the two fragments the insert is the one whose overhangs point
@@ -95,7 +103,10 @@ def analyze(doc: Dict[str, Any], enzymes: Optional[List[str]] = None) -> Dict[st
                 'part_sequence': insert['top'] + oh3,
                 'part_length': insert['length'] + len(oh3),
             },
-            'backbone_length': len(seq) - insert['length'],
+            # On a plasmid this is the vector the insert comes out of; on a linear donor it is
+            # the two arms either side of the part, which are discarded just the same.
+            'backbone_length': len(seq) - insert['length'] if circular else None,
+            'flanking_length': None if circular else len(seq) - insert['length'],
             'fusion_sites': {
                 "5'": MOCLO_FUSION_SITES.get(oh5, 'non-standard'),
                 "3'": MOCLO_FUSION_SITES.get(oh3, 'non-standard'),

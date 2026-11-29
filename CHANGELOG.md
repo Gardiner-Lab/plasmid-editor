@@ -6,6 +6,38 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-11-29
+
+### Added
+- **A Level 0 part can be contributed from a linear fragment, not only from a plasmid.** A Level 0
+  module often arrives as synthesised DNA, a PCR product or annealed oligos; a linear sequence was
+  refused outright ("a MoClo part is a circular plasmid") however clean the insert it carried. Two
+  sites pointing inwards release the same part either way — the digest only falls out differently,
+  a plasmid cut twice giving two pieces and a linear donor three, its arms discarded with the
+  recognition sites. The part records the fragment's own length as its size, which is what the
+  MoClo reaction calculator works from, because the fragment is what gets pipetted. Sites pointing
+  outwards, a single site, or a site inside the part are still refused, now saying which.
+
+### Fixed
+- **Editing a plasmid no longer overwrites the part contributed from it with the whole plasmid.**
+  A contributed part stays linked to its donor so later edits reach it, but the edit was written
+  back wholesale: a 408 bp part became the entire 2,522 bp plasmid, and its fusion sites became the
+  plasmid's first and last four bases, which match nothing — so the part silently stopped
+  assembling and nothing said so. The insert is now worked out again from the edited donor and that
+  is what is written, with the overhangs kept and the donor's new length recorded as the size. A
+  part that was imported rather than contributed is still written back as it stands.
+- **A part carrying an assembly site is refused, as it is on the MoClo tool's own upload form.**
+  Contributions are written straight into the shared parts database, which skipped that check: a
+  part with an internal BpiI site went into the library as Level 0 and would have been cut apart
+  during Level 2 assembly. Both tools now refuse it with the same wording and position. Level 1 and
+  above are exempt, as they are there, since a Level 1 construct is meant to carry the sites Level
+  2 assembles with — so a Level 1 or Level 2 construct that is refused needs its MoClo level set
+  when it is contributed, which the message says.
+- **A MoClo level of 0 is kept.** It was read as "not given" whenever it arrived as the number 0
+  rather than the string "0", so the commonest level of all could go missing.
+- **The Golden Gate check reads the sequence's own topology.** It digested as though every sequence
+  were circular, which only went unnoticed because a linear one was turned away before reaching it.
+
 ## [0.29.1] - 2026-11-21
 
 ### Fixed
