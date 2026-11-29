@@ -23,6 +23,9 @@ class SeqView {
   constructor(container, opts = {}) {
     this.container = container;
     this.doc = { name: '', sequence: '', circular: false, features: [] };
+    // Until a document is handed over there is genuinely nothing open; an empty document is
+    // a different thing and gets a different message (see render()).
+    this.nothingOpen = true;
     this.opts = {
       width: 60,               // bases per line; set to what fits while autoWidth is on
       autoWidth: true,         // follow the pane's width, in tens of bases
@@ -67,8 +70,9 @@ class SeqView {
     }
   }
 
-  setDocument(doc, { keepSelection = false } = {}) {
+  setDocument(doc, { keepSelection = false, nothingOpen = false } = {}) {
     this.doc = doc;
+    this.nothingOpen = nothingOpen;
     if (!keepSelection) {
       this.selection = null;
       this.caret = null;
@@ -417,7 +421,10 @@ class SeqView {
     const width = this.opts.width;
     const frag = document.createDocumentFragment();
     if (!n) {
-      this.container.replaceChildren(el('div', { class: 'empty' }, 'No sequence open.'));
+      this.container.replaceChildren(el('div', { class: 'empty' }, this.nothingOpen
+        ? 'No sequence open. Choose New to start one, Open to read a file, '
+          + 'or pick one from My sequences.'
+        : 'This sequence is empty. Click here and type bases, or paste them in.'));
       return;
     }
 

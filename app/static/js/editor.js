@@ -178,7 +178,7 @@ const Editor = {
     const doc = this.doc;
     document.getElementById('docName').value = doc?.name || '';
     document.getElementById('chkGoldenGate').checked = !!doc?.golden_gate;
-    this.view.setDocument(doc || { sequence: '', features: [] });
+    this.view.setDocument(doc || { sequence: '', features: [] }, { nothingOpen: !doc });
     this.renderDocList();
     this.renderFeatures();
     this.renderTranslations();
@@ -198,14 +198,18 @@ const Editor = {
     }
     list.replaceChildren(...this.docs.map((d, i) => el('li', {
       class: `item doc-tab ${i === this.index ? 'active' : ''}`,
-      title: d.dirty ? 'Unsaved changes' : (d.id ? 'Saved in the lab library' : 'Not saved yet'),
+      title: [d.dirty ? 'Unsaved changes' : (d.id ? 'Saved in the lab library' : 'Not saved yet'),
+              d.circular ? 'circular' : 'linear'].join(' · '),
       onclick: (ev) => { if (!ev.target.closest('.doc-close') && i !== this.index) this.setActive(i); },
     },
       el('span', { class: 'item-name' },
         d.dirty ? el('span', { class: 'doc-unsaved', 'aria-label': 'unsaved' }, '●') : null,
         d.name || 'Untitled'),
       el('span', { class: 'item-meta' },
-        `${fmt(d.sequence.length)} bp${d.circular ? ' ○' : ''}`,
+        `${fmt(d.sequence.length)} bp`,
+        d.circular
+          ? el('span', { class: 'doc-circular', title: 'Circular', 'aria-label': 'circular' }, ' \u25CB')
+          : null,
         el('button', { class: 'doc-close', type: 'button', title: 'Close', 'aria-label': `Close ${d.name || 'Untitled'}`,
                        onclick: () => this.closeDocument(i) }, '×')),
     )));
@@ -358,6 +362,8 @@ const Editor = {
       if (!this.view.opts.showTranslation) document.getElementById('tglTranslation').click();
     });
 
+    this.bindToolbarMenus();
+
     on('tabSequence', () => this.showPane('sequence'));
     on('tabMap', () => this.showPane('map'));
     on('btnMapExport', () => this.exportMap());
@@ -413,6 +419,35 @@ const Editor = {
         e.preventDefault();
         this.view.setSelection({ start: 0, end: this.doc.sequence.length });
       }
+    });
+  },
+
+  /**
+   * The toolbar menus. <details> opens and closes itself and is reachable by keyboard; what
+   * it does not do is give way to another menu, shut when you click elsewhere, or close once
+   * you have chosen something. A toggle inside one stays open, so several can be set at once.
+   */
+  bindToolbarMenus() {
+    const menus = [...document.querySelectorAll('.tool-menu')];
+    if (!menus.length) return;
+    const closeAll = (except) => menus.forEach((m) => { if (m !== except) m.open = false; });
+
+    menus.forEach((menu) => {
+      menu.addEventListener('toggle', () => { if (menu.open) closeAll(menu); });
+      menu.querySelector('.tool-menu-pop')?.addEventListener('click', (e) => {
+        const item = e.target.closest('button');
+        // The view toggles say what they did by the tick beside them, so the menu stays up.
+        if (item && !item.classList.contains('on') && !item.id.startsWith('tgl')) menu.open = false;
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.tool-menu')) closeAll(null);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const open = menus.find((m) => m.open);
+      if (open) { open.open = false; open.querySelector('summary')?.focus(); }
     });
   },
 
@@ -1684,6 +1719,7 @@ const Editor = {
       this.view.setHighlights([]);
       document.getElementById('findStatus').textContent = '';
       document.getElementById('findQuery').value = '';
+      this.setFindNextEnabled();
     });
     document.getElementById('enzymeFilter').addEventListener('input',
       () => this.renderEnzymeTable(this.lastCounts || {}, this.lastNonCutters || []));
@@ -1726,10 +1762,17 @@ const Editor = {
       // With hits, findNext() names the one it goes to, and says if it reads on the reverse strand.
       document.getElementById('findStatus').textContent =
         hits.length ? `${hits.length} match${hits.length > 1 ? 'es' : ''}` : 'No matches';
+      this.setFindNextEnabled();
       if (hits.length) this.findNext();
     } catch (err) {
       toast(err.message, 'error');
     }
+  },
+
+  /** "Next" only means something once a search has found something. */
+  setFindNextEnabled() {
+    const btn = document.getElementById('btnFindNext');
+    if (btn) btn.disabled = this.findHits.length === 0;
   },
 
   findNext() {

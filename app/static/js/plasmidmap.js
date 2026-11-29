@@ -68,7 +68,12 @@ class PlasmidMap {
     sites = this.sites;
     this.selection = selection;
     if (!doc || !doc.sequence) {
-      this.container.replaceChildren(el('div', { class: 'empty' }, 'No sequence open.'));
+      // An open but empty sequence has nothing to draw, which is not the same as nothing
+      // being open at all.
+      this.container.replaceChildren(el('div', { class: 'empty' }, doc
+        ? 'Nothing to draw yet: this sequence is empty.'
+        : 'No sequence open. Choose New to start one, Open to read a file, '
+          + 'or pick one from My sequences.'));
       return;
     }
     const svg = doc.circular ? this._circular(doc, sites, selection) : this._linear(doc, sites, selection);

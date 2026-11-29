@@ -963,3 +963,64 @@ def test_primer_structures(user_client):
     r = user_client.post('/api/tools/primer-structures', json={'forward': 'ACGYRT', 'reverse': 'ACGT', 'bisulfite': True})
     assert r.status_code == 200
     assert user_client.post('/api/tools/primer-structures', json={'forward': '', 'reverse': 'ACGT'}).status_code == 400
+
+
+def test_the_find_controls_say_what_they_are_and_next_starts_out_of_reach(monkeypatch, tmp_dbs):
+    """
+    "Next" was clickable from the moment the page loaded and, with no search run, did nothing
+    at all -- no movement, no message. It is disabled until a search has found something
+    (editor.js turns it back on), and the two find inputs had no accessible name.
+    """
+    import re
+
+    c = _logged_in(_app_with(monkeypatch, tmp_dbs))
+    html = c.get('/editor').get_data(as_text=True)
+
+    next_button = re.search(r'<button[^>]*id="btnFindNext"[^>]*>', html)
+    assert next_button, 'the Next button is gone'
+    assert 'disabled' in next_button.group(0), 'Next must start disabled'
+
+    for field in ('findQuery', 'findMode'):
+        tag = re.search(rf'<(?:input|select)[^>]*id="{field}"[^>]*>', html)
+        assert tag and 'aria-label=' in tag.group(0), f'{field} needs an accessible name'
+    assert 'Ctrl+F' in html, 'the Find box should name its shortcut'
+    assert 'Ctrl+V' in html, 'Paste should name its shortcut, as the other edit actions do'
+
+
+def test_editor_js_keeps_the_next_button_in_step_with_the_search():
+    from pathlib import Path
+    js = Path('app/static/js/editor.js').read_text(encoding='utf-8')
+    assert 'setFindNextEnabled()' in js
+    # Called after a search and after clearing, or the button would stay as it started.
+    assert js.count('this.setFindNextEnabled();') >= 2
+
+
+def test_every_keyboard_shortcut_the_editor_binds_is_written_down():
+    """Eight were bound and only Ctrl+Z was documented, so the rest were undiscoverable."""
+    from pathlib import Path
+    help_html = Path('app/templates/help.html').read_text(encoding='utf-8')
+    for key in ('S', 'Z', 'Y', 'C', 'V', 'A', 'F'):
+        assert f'<kbd>{key}</kbd>' in help_html, f'Ctrl+{key} is bound but not documented'
+
+
+def test_an_open_but_empty_sequence_is_not_called_closed():
+    """
+    The pane said "No sequence open." whenever the length was 0, so the document New had just
+    given you -- open, active, simply empty -- claimed nothing was open, and said nothing
+    about typing into it. The two states are told apart now.
+    """
+    from pathlib import Path
+    seqview = Path('app/static/js/seqview.js').read_text(encoding='utf-8')
+    editor = Path('app/static/js/editor.js').read_text(encoding='utf-8')
+    plasmidmap = Path('app/static/js/plasmidmap.js').read_text(encoding='utf-8')
+
+    assert 'nothingOpen' in seqview, 'the view must know which of the two it is'
+    assert 'This sequence is empty' in seqview, 'an empty document invites typing'
+    # The editor is what knows, so it has to say.
+    assert 'nothingOpen: !doc' in editor
+    # The map draws nothing either way, but for different reasons.
+    assert 'Nothing to draw yet' in plasmidmap
+    for src, name in ((seqview, 'seqview.js'), (plasmidmap, 'plasmidmap.js')):
+        assert src.count("'No sequence open.'") == 0, (
+            f'{name} still has the old single message')
+

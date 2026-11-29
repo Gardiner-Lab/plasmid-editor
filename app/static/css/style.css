@@ -161,6 +161,68 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tool-sep { width: 1px; height: 1.3rem; background: var(--border-color); margin: 0 .2rem; }
 .tool-label { font-size: .75rem; color: var(--text-secondary); margin-right: .15rem; }
 
+/* The three things done most often carry their weight; the menu headings beside them do not,
+   so the eye lands on New / Open / Save first. */
+.tool-btn-primary { font-weight: 600; }
+.tool-btn-icon { font-size: 1rem; line-height: 1; padding: .3rem .45rem; }
+
+/* A toolbar menu. <details> gives open/close and keyboard handling for free; editor.js only
+   closes the others when one opens, and closes on Escape or a click elsewhere. */
+.tool-menu { position: relative; }
+.tool-menu > summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .3rem .55rem; border: 1px solid transparent; border-radius: .3rem;
+    font-size: .8125rem; color: var(--text-color); white-space: nowrap;
+}
+.tool-menu > summary::-webkit-details-marker { display: none; }
+.tool-menu > summary::after {
+    content: '▾'; font-size: .7em; color: var(--text-secondary); margin-left: .1rem;
+}
+.tool-menu > summary:hover { background: var(--bg-color); border-color: var(--border-color); }
+.tool-menu[open] > summary { background: var(--bg-color); border-color: var(--border-color); }
+.tool-menu-pop {
+    position: absolute; top: calc(100% + .35rem); left: 0; z-index: 200;
+    min-width: 13rem; padding: .25rem;
+    background: var(--card-bg); border: 1px solid var(--border-color);
+    border-radius: .4rem; box-shadow: var(--shadow-lg);
+    display: flex; flex-direction: column; gap: .05rem;
+}
+/* Items fill the panel and read as a list, not as buttons in a row. */
+.tool-menu-pop .tool-btn { width: 100%; justify-content: flex-start; padding: .4rem .5rem; }
+.tool-menu-pop .tool-btn:hover:not(:disabled) { background: var(--bg-color); border-color: transparent; }
+/* A toggle that is on is ticked, since in a list it cannot be shown by a filled background
+   without looking like the item is merely hovered. */
+.tool-menu-pop .tool-btn.on { background: none; color: var(--tt-green-ink); font-weight: 600; }
+.tool-menu-pop .tool-btn.on::after { content: '✓'; margin-left: auto; padding-left: .6rem; }
+.tool-menu-sep { height: 1px; background: var(--border-color); margin: .25rem .3rem; }
+.tool-key { margin-left: auto; padding-left: 1rem; font-size: .72rem; color: var(--text-secondary); }
+.tool-menu-row {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .3rem .5rem; font-size: .8125rem; color: var(--text-color);
+}
+.tool-menu-row select { width: auto; padding: .15rem .3rem; font-size: .8rem; }
+
+/* One height for everything along the bar, so the tops and bottoms line up whatever each
+   control is made of. Three things were pulling against each other: "Open" is a <label>, so
+   it inherited the form label's .25rem bottom margin and rode 2px high; the undo and redo
+   glyphs set a bigger font with line-height 1, making those two buttons 3.5px shorter than
+   their neighbours; and the Sequence/Map pair carries its own border on top of the buttons
+   inside it, leaving it 1px taller. A fixed height with border-box settles all three.
+   Direct children only: the items inside a menu panel size themselves. */
+.toolbar { --tool-h: 1.9rem; }
+.toolbar > .tool-btn,
+.toolbar > .tool-menu > summary,
+.toolbar > .tool-switch { height: var(--tool-h); box-sizing: border-box; }
+.toolbar > .tool-switch > .tool-btn { height: 100%; }
+.toolbar > label.tool-btn { margin: 0; }
+.tool-btn-icon { line-height: 1; }
+
+/* Sequence / Map: one choice, so the two sit together as a pair. */
+.tool-switch { display: inline-flex; border: 1px solid var(--border-color); border-radius: .3rem; overflow: hidden; }
+.tool-switch .tool-btn { border-radius: 0; border-color: transparent; }
+.tool-switch .tool-btn + .tool-btn { border-left: 1px solid var(--border-color); }
+
 /* Sequence text map ------------------------------------------------------ */
 .seqmap {
     font-family: var(--mono); font-size: .8125rem; line-height: 1.35;
@@ -483,6 +545,9 @@ tr.clickable:hover td { background: var(--bg-color); }
 /* Open sequences, as tabs: a dot for unsaved changes, and a close button. */
 .doc-tab { cursor: pointer; }
 .doc-unsaved { color: #d97706; margin-right: .3rem; font-size: .7rem; vertical-align: .1em; }
+/* The ring that says a sequence is circular. It sits after the length, in the muted
+   metadata colour, so it is not mistaken for the amber dot that means unsaved. */
+.doc-circular { cursor: help; }
 .doc-close {
     border: 0; background: none; color: var(--text-secondary); cursor: pointer;
     font-size: 1rem; line-height: 1; padding: 0 .15rem; margin-left: .35rem; border-radius: .2rem;
@@ -692,3 +757,14 @@ tr.clickable:hover td { background: var(--bg-color); }
 .av-legend li { display: flex; align-items: center; gap: .35rem; }
 .av-chip { width: .7rem; height: .7rem; border-radius: .2rem; display: inline-block; flex: none; }
 .av-len, .av-rev { color: var(--text-secondary); }
+
+/* The keyboard shortcuts on the help page */
+.shortcut-table { border-collapse: collapse; margin: .75rem 0; font-size: .92rem; }
+.shortcut-table td { padding: .3rem .9rem .3rem 0; vertical-align: top; border-bottom: 1px solid var(--border-color); }
+.shortcut-table td:first-child { white-space: nowrap; }
+.help kbd {
+    font-family: var(--mono); font-size: .8rem; line-height: 1;
+    background: var(--bg-color); color: var(--text-color);
+    border: 1px solid var(--border-color); border-bottom-width: 2px;
+    border-radius: .25rem; padding: .15rem .35rem;
+}

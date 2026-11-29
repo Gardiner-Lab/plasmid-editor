@@ -3,48 +3,78 @@
 
 {% block content %}
 <div class="toolbar" id="toolbar">
-    <button class="tool-btn" id="btnNew" title="New empty sequence"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/add.svg') }}" alt=""> New</button>
-    <label class="tool-btn" for="fileInput" title="Open GenBank, FASTA, SnapGene, ApE or ABI files">
+    {# Twenty-six controls at the same weight read as one wall of words. The three things
+       done most often stay out in the open; the rest sit in menus grouped by what they act
+       on, so the bar shows what you reach for and keeps the rest one click away. Every
+       control keeps its id and tooltip, so nothing is lost -- only put away. #}
+    <button class="tool-btn tool-btn-primary" id="btnNew" title="New empty sequence"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/add.svg') }}" alt=""> New</button>
+    <label class="tool-btn tool-btn-primary" for="fileInput" title="Open GenBank, FASTA, SnapGene, ApE or ABI files">
         <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/open.svg') }}" alt=""> Open
         <input type="file" id="fileInput" multiple accept=".gb,.gbk,.genbank,.ape,.embl,.fa,.fasta,.fna,.seq,.txt,.dna,.ab1" hidden>
     </label>
-    <button class="tool-btn" id="btnSave" title="Save to the lab library (Ctrl+S)"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/save.svg') }}" alt=""> Save</button>
-    <button class="tool-btn" id="btnSaveAs" title="Save a copy, or download as a file (Ctrl+Shift+S)">Save as…</button>
-    <button class="tool-btn" id="btnHistory" title="Every saved version of this sequence, and rolling back to one"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/history.svg') }}" alt=""> History</button>
-    <button class="tool-btn" id="btnNotebook" title="Put this sequence's map and features into a day's page of your Lab Notebook" hidden><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/notebook.svg') }}" alt=""> Notebook</button>
+    <button class="tool-btn tool-btn-primary" id="btnSave" title="Save to the lab library (Ctrl+S)"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/save.svg') }}" alt=""> Save</button>
+
+    <details class="tool-menu" id="menuFile">
+        <summary class="tool-btn" title="More to do with the file">File</summary>
+        <div class="tool-menu-pop">
+            <button class="tool-btn" id="btnSaveAs" title="Save a copy, or download as a file (Ctrl+Shift+S)">Save as…</button>
+            <button class="tool-btn" id="btnHistory" title="Every saved version of this sequence, and rolling back to one"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/history.svg') }}" alt=""> History</button>
+            <button class="tool-btn" id="btnNotebook" title="Put this sequence's map and features into a day's page of your Lab Notebook" hidden><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/notebook.svg') }}" alt=""> Notebook</button>
+        </div>
+    </details>
     <div class="tool-sep"></div>
 
-    <button class="tool-btn" id="btnUndo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
-    <button class="tool-btn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
+    <button class="tool-btn tool-btn-icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+    <button class="tool-btn tool-btn-icon" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
     <div class="tool-sep"></div>
 
-    <button class="tool-btn" id="btnCopy" title="Copy selection (Ctrl+C)">Copy</button>
-    <button class="tool-btn" id="btnCopyRC" title="Copy reverse complement">Copy RC</button>
-    <button class="tool-btn" id="btnCopyProtein" title="Copy amino acids: those chosen on a translation, or the selection translated">Copy AA</button>
-    <button class="tool-btn" id="btnPaste" title="Replace the selection with pasted sequence">Paste</button>
-    <button class="tool-btn" id="btnDelete" title="Delete the selected bases">Delete</button>
+    <details class="tool-menu" id="menuEdit">
+        <summary class="tool-btn" title="Copy, paste and delete the selection">Edit</summary>
+        <div class="tool-menu-pop">
+            <button class="tool-btn" id="btnCopy" title="Copy selection (Ctrl+C)">Copy<span class="tool-key">Ctrl+C</span></button>
+            <button class="tool-btn" id="btnCopyRC" title="Copy reverse complement">Copy reverse complement</button>
+            <button class="tool-btn" id="btnCopyProtein" title="Copy amino acids: those chosen on a translation, or the selection translated">Copy amino acids</button>
+            <button class="tool-btn" id="btnPaste" title="Replace the selection with pasted sequence (Ctrl+V)">Paste<span class="tool-key">Ctrl+V</span></button>
+            <button class="tool-btn" id="btnDelete" title="Delete the selected bases">Delete</button>
+        </div>
+    </details>
+
+    <details class="tool-menu" id="menuSequence">
+        <summary class="tool-btn" title="Change the sequence itself, or annotate it">Sequence</summary>
+        <div class="tool-menu-pop">
+            <button class="tool-btn" id="btnFeature" title="Make a feature from the selection"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/label.svg') }}" alt=""> Add feature</button>
+            <button class="tool-btn" id="btnTranslateSel" title="Translate the selection, showing each amino acid under its codon"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/line.svg') }}" alt=""> Translate selection</button>
+            <div class="tool-menu-sep"></div>
+            <button class="tool-btn" id="btnRevComp" title="Reverse complement the whole sequence">⇄ Reverse complement</button>
+            <button class="tool-btn" id="btnTopology" title="Switch between circular and linear">↻ Circular / linear</button>
+            <button class="tool-btn" id="btnOrigin" title="Set the selection start as position 1">Set origin here</button>
+        </div>
+    </details>
+
+    <details class="tool-menu" id="menuShow">
+        <summary class="tool-btn" title="What is drawn under the bases">Show</summary>
+        <div class="tool-menu-pop">
+            <button class="tool-btn on" id="tglComplement" title="Show the complement strand">Complement strand</button>
+            <button class="tool-btn on" id="tglFeatures" title="Show feature bars">Features</button>
+            <button class="tool-btn on" id="tglEnzymes" title="Show restriction cut sites">Cut sites</button>
+            <div class="tool-menu-sep"></div>
+            <button class="tool-btn" id="tglTranslation" title="Show the translation of a whole reading frame, chosen beside it">Reading frame</button>
+            <label class="tool-menu-row" for="frameSelect">
+                <span>Frame</span>
+                <select id="frameSelect" title="Which reading frame is translated">
+                    <option value="1">+1</option><option value="2">+2</option><option value="3">+3</option>
+                    <option value="-1">−1</option><option value="-2">−2</option><option value="-3">−3</option>
+                </select>
+            </label>
+        </div>
+    </details>
     <div class="tool-sep"></div>
 
-    <button class="tool-btn" id="btnRevComp" title="Reverse complement the whole sequence">⇄ Rev-comp</button>
-    <button class="tool-btn" id="btnTopology" title="Switch between circular and linear">↻ Topology</button>
-    <button class="tool-btn" id="btnOrigin" title="Set the selection start as position 1">Set origin</button>
-    <button class="tool-btn" id="btnFeature" title="Make a feature from the selection"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/label.svg') }}" alt=""> Add feature</button>
-    <button class="tool-btn" id="btnTranslateSel" title="Translate the selection, showing each amino acid under its codon"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/line.svg') }}" alt=""> Translate</button>
-    <div class="tool-sep"></div>
-
-    <span class="tool-label">Show</span>
-    <button class="tool-btn on" id="tglComplement" title="Show the complement strand">Complement</button>
-    <button class="tool-btn" id="tglTranslation" title="Show the translation of a whole reading frame, chosen beside it">Reading frame</button>
-    <select id="frameSelect" style="width:auto;padding:.2rem .3rem;font-size:.8rem" title="Reading frame">
-        <option value="1">Frame +1</option><option value="2">Frame +2</option><option value="3">Frame +3</option>
-        <option value="-1">Frame −1</option><option value="-2">Frame −2</option><option value="-3">Frame −3</option>
-    </select>
-    <button class="tool-btn on" id="tglFeatures" title="Show feature bars">Features</button>
-    <button class="tool-btn on" id="tglEnzymes" title="Show restriction cut sites">Enzymes</button>
-    <div class="tool-sep"></div>
-    <span class="tool-label">View</span>
-    <button class="tool-btn on" id="tabSequence">Sequence</button>
-    <button class="tool-btn" id="tabMap">Map</button>
+    {# Which of the two panes you are looking at: a pair, so it reads as one choice. #}
+    <div class="tool-switch" role="group" aria-label="View">
+        <button class="tool-btn on" id="tabSequence" title="The bases, letter by letter">Sequence</button>
+        <button class="tool-btn" id="tabMap" title="The circular or linear map">Map</button>
+    </div>
     <button class="tool-btn" id="btnMapExport" title="Save the map as a picture" hidden>Export…</button>
 </div>
 
@@ -62,18 +92,25 @@
             <div class="panel-head">Find</div>
             <div class="panel-body">
                 <div class="field">
-                    <input type="search" id="findQuery" class="mono" placeholder="GAATTC or GANTTC">
+                    <input type="search" id="findQuery" class="mono" placeholder="GAATTC or GANTTC"
+                           aria-label="What to find in the sequence"
+                           title="What to find, in the sequence and on both strands (Ctrl+F)">
                 </div>
                 <div class="field">
-                    <select id="findMode">
+                    <select id="findMode" aria-label="What to search for"
+                            title="Search the bases, or the protein read in all six frames">
                         <option value="dna">DNA (IUPAC, both strands)</option>
                         <option value="protein">Protein (six frames)</option>
                     </select>
                 </div>
                 <div class="btn-group">
-                    <button class="btn btn-sm" id="btnFind">Find all</button>
-                    <button class="btn btn-sm btn-secondary" id="btnFindNext">Next</button>
-                    <button class="btn btn-sm btn-secondary" id="btnFindClear">Clear</button>
+                    <button class="btn btn-sm" id="btnFind" title="Mark every match on the sequence">Find all</button>
+                    {# Disabled until a search has actually found something: it used to be clickable
+                       from the start and then did nothing at all, with nothing said. #}
+                    <button class="btn btn-sm btn-secondary" id="btnFindNext" disabled
+                            title="Go to the next match">Next</button>
+                    <button class="btn btn-sm btn-secondary" id="btnFindClear"
+                            title="Clear the search and unmark the matches">Clear</button>
                 </div>
                 <div class="hint" id="findStatus" style="margin-top:.5rem"></div>
             </div>
