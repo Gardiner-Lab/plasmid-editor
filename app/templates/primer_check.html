@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Primer analysis &middot; Sequence Editor{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div>
+        <div class="card">
+            <div class="card-title" style="margin-bottom:.5rem">Primers</div>
+            <p class="hint" style="margin-bottom:.5rem">
+                One per line: a name and its sequence, or the sequence alone. FASTA works too. Up to 12 primers, each 8 to 60 nt.
+            </p>
+            <textarea id="pcText" class="mono" rows="9" spellcheck="false"
+                      placeholder="Fwd  ATGGCCCTTTCTGAAGGTATG&#10;Rev  AGATACGCCAATGCACCAGC"></textarea>
+            <div class="field" style="margin-top:.75rem">
+                <label for="pcSeqCombo">Where they bind <span class="hint">(optional: one of My sequences)</span></label>
+                <div id="pcSeqCombo"></div>
+                <div class="hint" id="pcSeqInfo"></div>
+            </div>
+            <div id="pcTm" style="margin-top:.5rem"></div>
+            <div class="btn-group" style="margin-top:.75rem">
+                <button class="btn" id="pcRun" type="button">Analyse</button>
+                <button class="btn btn-secondary" id="pcClear" type="button">Clear</button>
+            </div>
+        </div>
+    </div>
+    <div>
+        <div class="card">
+            <div class="card-title" style="margin-bottom:.5rem">Analysis</div>
+            <div id="pcOut" class="hint">Paste primers and choose Analyse.</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/structure.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', filename='js/combobox.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', filename='js/primers.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', filename='js/primercheck.js') }}?v={{ app_version }}"></script>
+{% endblock %}

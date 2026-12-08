@@ -109,7 +109,9 @@ def test_orf_pcr_and_alignment_endpoints(user_client, rand_dna):
 
     r = user_client.post('/api/tools/design-primers', json={'document': doc, 'start': 100, 'end': 500})
     design = r.get_json()
-    assert 50 < design['forward']['tm'] < 70 and design['product_length'] == 400
+    best = design['pairs'][0]
+    assert 40 < best['forward']['tm'] < 70 and best['product_length'] == 400
+    assert best['forward']['start'] == 100 and best['reverse']['end'] == 500
 
     read = model.reverse_complement(seq[300:600])
     r = user_client.post('/api/tools/align-reads', json={'document': doc, 'reads': [{'name': 'r1', 'sequence': read}]})

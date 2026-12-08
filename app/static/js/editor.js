@@ -26,6 +26,8 @@ const Editor = {
     this.view = new SeqView(document.getElementById('sequencePane'));
     this.map = new PlasmidMap(document.getElementById('mapPane'));
     this.view.onSelect = () => this.refreshStats();
+    // A double click inside the selection: add a feature, make a primer of it, or design a pair for it.
+    this.view.onSelectionDblClick = (e) => Primers.selectionMenu(e.clientX, e.clientY);
     this.view.onCaret = () => this.refreshStats();
     // One click on a feature or an enzyme name highlights its bases; a double
     // click opens the feature's settings or the enzyme's details.
@@ -1736,7 +1738,11 @@ const Editor = {
     document.getElementById('btnAnnotate').addEventListener('click', () => Tools.annotate());
     document.getElementById('btnDigest').addEventListener('click', () => Tools.digest());
     document.getElementById('btnSilent').addEventListener('click', () => Tools.silentSites());
-    document.getElementById('btnPrimer').addEventListener('click', () => Tools.designPrimers());
+    document.getElementById('btnPrimer').addEventListener('click', () => Primers.design());
+    document.getElementById('btnPrimerSel').addEventListener('click', () => Primers.single());
+    // The analysis of pasted primers, in a window of its own beside the editor.
+    document.getElementById('btnPrimerCheck').addEventListener('click', () => window.open(
+      `${document.body.dataset.base || ''}/primer-check`, 'trellis-primer-check', 'width=1100,height=900'));
     document.getElementById('btnPcr').addEventListener('click', () => Tools.pcr());
     document.getElementById('btnBisulfite').addEventListener('click', () => Tools.bisulfitePrimers());
     document.getElementById('btnBlast').addEventListener('click', () => this.blast());

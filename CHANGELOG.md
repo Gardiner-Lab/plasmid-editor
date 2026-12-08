@@ -6,6 +6,44 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-08
+
+### Changed
+- **Tm is OligoCalc's nearest-neighbour Tm by default**, the calculator the lab checks primers
+  against: Sugimoto 1996 values, 50 nM primer, 50 mM Na⁺, no magnesium, whole degrees, so a primer
+  shows the same Tm here as on oligocalc.eu (ATGGCCCTTTCTGAAGGTATG 52 °C, AGATACGCCAATGCACCAGC 55 °C).
+  It is about 10 °C lower than the editor showed before, which counted 1.5 mM Mg²⁺ at 250 nM primer.
+  The method can be changed (Change… beside any Tm): Primer-BLAST / primer3, with Mg²⁺ and dNTPs, or
+  the editor's previous method, kept so earlier records can be compared; and the conditions with it.
+- **Every result says how it was calculated**: the method, the package that did the arithmetic and its
+  version (read from the running software), and the conditions. Hairpins and dimers are now measured
+  under the same conditions as the Tm; before, primer3 used its own.
+- **Design primers works within ranges.** "Forward starts between" and "Reverse ends between" windows
+  (the selection's edges to begin with, so nothing changes until one is widened), a GC range, and a 3′
+  end of A or T, or G or C, if wanted. The best five pairs are offered, each primer in at most two of
+  them so there is a real choice. When nothing fits, it says which rule ruled the candidates out and
+  how many each did, rather than answering with nothing.
+
+### Added
+- **Pair it with a primer I have**: paste a primer, or choose one from Lab Stocks, and only its partner
+  is designed. Where it binds decides whether it is the forward or the reverse; its partner aims at its
+  Tm, and the dimer of the two is checked.
+- **Primer from selection**: double-click inside a selection for a menu (Add feature, Primer from
+  selection, Design primers), or Sequence › Primer from selection. One primer of exactly those bases,
+  on either strand, trimmed and tailed in the dialog, with its Tm, GC, 3′ end, hairpin and self-dimer
+  (no dimer of two), and anywhere else it binds the sequence. Saved to Lab Stocks, annotated or put in
+  the notebook as a pair is.
+- **Primer analysis**, a page of its own (`/primer-check`, opened beside the editor): primers pasted in,
+  each measured on its own, every two together, and where each binds one of My sequences if chosen.
+  `POST /api/tools/primer-check` and `GET /api/tools/tm-methods` behind it.
+- **Selecting scrolls**: dragging a selection to the top or bottom of the pane scrolls it, faster nearer
+  the edge, and the selection follows.
+
+### Note
+`POST /api/tools/design-primers` now answers with `pairs` (best first) instead of one `forward` and
+`reverse`. A request with only `start` and `end` still gets primers exactly at its ends. The bisulfite
+primer designer keeps its own Tm (the GC formula of Colette Picard's method it follows).
+
 ## [0.30.0] - 2026-11-29
 
 ### Added

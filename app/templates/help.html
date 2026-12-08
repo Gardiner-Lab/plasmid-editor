@@ -185,10 +185,27 @@
     <section id="primers">
         <h2>Primers and PCR</h2>
         <ul>
-            <li><b>Design primers</b> for the selected region, to a melting temperature you choose, with tails
-                added for the cloning method you are using. <b>Hairpins and dimers, drawn</b> under the pair
+            <li><b>Melting temperature.</b> Every Tm is OligoCalc's nearest-neighbour Tm unless you choose another
+                method (Change&hellip; beside any Tm): 50&nbsp;nM primer, 50&nbsp;mM Na<sup>+</sup>, no magnesium, whole
+                degrees, so it matches oligocalc.eu. Primer-BLAST / primer3 (with Mg<sup>2+</sup> and dNTPs) and the
+                editor's previous method can be chosen instead, and the conditions changed. Under each result a line
+                says the method, the package that calculated it and its version, and the conditions; the hairpins
+                and dimers are measured under the same conditions.</li>
+            <li><b>Design primers</b> for the selected region, with tails added for the cloning method you are using.
+                Each primer can be placed anywhere in a window: <i>Forward starts between</i> and <i>Reverse ends
+                between</i> (both at the edges of the selection to begin with), with a target Tm, lengths, a GC range
+                and, if you want one, the base at the 3&prime; end (A or T, G or C). The best five pairs are offered,
+                not one; if nothing fits, it says which rule ruled them out. <i>Pair it with a primer I have</i>
+                designs only the partner of a primer you paste or choose from Lab Stocks, aiming at its Tm.</li>
+            <li><b>Primer from selection</b>: double-click inside a selection (or Sequence &rsaquo; Primer from
+                selection) for one primer of exactly those bases, on either strand, trimmed and tailed as you like,
+                with its Tm, GC, 3&prime; end, hairpin and self-dimer, and anywhere else it binds the sequence.</li>
+            <li><b>Primer analysis &#8599;</b> opens a window of its own: paste primers (a name and a sequence per
+                line, or FASTA) to see each on its own and every two together, and where they bind one of My
+                sequences if you choose one.</li>
+            <li><b>Hairpins and dimers, drawn</b> under the pair
                 shows the most stable hairpin and self-dimer of each primer and the dimer of the two, as
-                primer3 finds them, with the Tm and &Delta;G of each and the strongest of the five flagged. A
+                primer3 finds them, with the Tm and &Delta;G of each and the strongest flagged. A
                 hairpin is drawn whole and folded, a dimer as a close-up of its two strands; the tails are
                 included, since a Type IIS site or an overhang is often what makes a primer fold.</li>
             <li><b>Simulate PCR</b> with a forward and reverse primer, allowing mismatches, to see the product

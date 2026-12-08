@@ -3,7 +3,8 @@
 from flask import Blueprint, jsonify, request
 
 from app.services.auth import require_auth
-from dnakit import align, assembly, bisulfite, features, model, primers, restriction, seqio, translate
+from dnakit import (align, assembly, bisulfite, features, melting, model, primer_design, primers, restriction,
+                    seqio, translate)
 
 tools_bp = Blueprint('tools', __name__)
 
@@ -375,8 +376,39 @@ def oligo(user):
     seq = data.get('sequence') or ''
     if not model.clean_sequence(seq):
         return jsonify({'error': 'No oligo sequence given'}), 400
-    kw = {k: float(data[k]) for k in ('na_mm', 'mg_mm', 'dntps_mm', 'oligo_nm') if k in data}
-    return jsonify(primers.oligo_report(seq, **kw)), 200
+    try:
+        cond = melting.conditions(data.get('conditions'))
+    except ValueError as exc:
+        return _bad(exc)
+    report = primers.oligo_report(seq)
+    report['tm'] = melting.melting(seq, cond)
+    report['about'] = melting.describe(cond)
+    return jsonify(report), 200
+
+
+@tools_bp.route('/tm-methods', methods=['GET'])
+@require_auth
+def tm_methods(user):
+    """The Tm methods to choose from, each with its preset conditions and how it is calculated."""
+    return jsonify({'default': melting.DEFAULT_METHOD,
+                    'methods': [{'method': m, **melting.describe({'method': m})} for m in melting.PRESETS]}), 200
+
+
+@tools_bp.route('/primer-check', methods=['POST'])
+@require_auth
+def primer_check(user):
+    """
+    One primer or several on their own: Tm, GC, 3' end, hairpin and self-dimer of each; where each
+    binds the ``document`` when one is sent; and the dimer of every two when there are several.
+    """
+    data = _json()
+    try:
+        doc = _document(data) if data.get('document') else None
+        result = primer_design.check(data.get('primers') or [], doc['sequence'] if doc else None,
+                                     bool(doc and doc['circular']), data.get('conditions'))
+    except (ValueError, TypeError) as exc:
+        return _bad(exc)
+    return jsonify(result), 200
 
 
 @tools_bp.route('/primer-sites', methods=['POST'])
@@ -409,9 +441,15 @@ def run_pcr(user):
                                int(data.get('max_mismatches', 0)))
     except (ValueError, TypeError) as exc:
         return _bad(exc)
-    return jsonify({'products': products, 'count': len(products),
-                    'forward': primers.oligo_report(data.get('forward') or ''),
-                    'reverse': primers.oligo_report(data.get('reverse') or '')}), 200
+    try:
+        cond = melting.conditions(data.get('conditions'))
+    except ValueError as exc:
+        return _bad(exc)
+    reports = {}
+    for side in ('forward', 'reverse'):
+        reports[side] = primers.oligo_report(data.get(side) or '')
+        reports[side]['tm'] = melting.melting(data.get(side) or '', cond)
+    return jsonify({'products': products, 'count': len(products), **reports, 'about': melting.describe(cond)}), 200
 
 
 @tools_bp.route('/design-primers', methods=['POST'])
@@ -420,12 +458,7 @@ def design_primers(user):
     data = _json()
     try:
         doc = _document(data)
-        result = primers.design_primers(
-            doc['sequence'], int(data['start']), int(data['end']),
-            target_tm=float(data.get('target_tm', 60.0)),
-            min_len=int(data.get('min_len', 18)), max_len=int(data.get('max_len', 32)),
-            forward_tail=data.get('forward_tail', ''), reverse_tail=data.get('reverse_tail', ''),
-            circular=doc['circular'])
+        result = primer_design.design(doc['sequence'], doc['circular'], data)
     except (KeyError, ValueError, TypeError) as exc:
         return _bad(exc)
     return jsonify(result), 200
@@ -464,7 +497,10 @@ def primer_structures(user):
     data = _json()
     try:
         forms = bisulfite.labelled_forms if data.get('bisulfite') else None
-        result = primers.structures(str(data.get('forward') or ''), str(data.get('reverse') or ''), forms)
+        reverse = data.get('reverse')
+        result = primers.structures(str(data.get('forward') or ''), None if reverse is None else str(reverse), forms,
+                                    melting.conditions(data.get('conditions')))
+        result['about'] = melting.describe(melting.conditions(data.get('conditions')))
     except (ValueError, TypeError) as exc:
         return _bad(exc)
     return jsonify(result), 200

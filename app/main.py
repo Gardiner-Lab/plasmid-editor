@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from flask import Flask, redirect, render_template, request, session, url_for
 
-APP_VERSION = '0.30.0'
+APP_VERSION = '0.31.0'
 
 _DEFAULT_SECRET = 'dev-secret-key-change-in-production'
 
@@ -175,6 +175,11 @@ def create_app() -> Flask:
     @app.route('/sequencing')
     def sequencing_page():
         return _page('sequencing.html')
+
+    @app.route('/primer-check')
+    def primer_check_page():
+        # Primers pasted in and analysed, alone and together: opened beside the editor in its own window.
+        return _page('primer_check.html')
 
     @app.route('/features')
     def features_page():

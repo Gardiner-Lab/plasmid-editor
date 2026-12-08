@@ -51,6 +51,7 @@ class SeqView {
     this.onFeatureDblClick = null;
     this.onSiteClick = null;
     this.onSiteDblClick = null;
+    this.onSelectionDblClick = null;   // (mouse event) => void: a double click inside the selection
     this.onCaret = null;
     this.onEdit = null;          // ({start, end, text}) => void, applied by the owner
     this._drag = null;
@@ -61,8 +62,10 @@ class SeqView {
     container.setAttribute('aria-multiline', 'true');
     container.setAttribute('aria-label', 'DNA sequence, editable');
     container.addEventListener('mousedown', (e) => this._mousedown(e));
-    window.addEventListener('mouseup', () => { this._drag = null; this._codonDrag = null; });
+    window.addEventListener('mouseup', () => { this._drag = null; this._codonDrag = null; this._scrollSpeed = 0; });
     container.addEventListener('mousemove', (e) => this._mousemove(e));
+    // Dragging a selection to the top or bottom edge of the pane scrolls it, and the selection follows.
+    window.addEventListener('mousemove', (e) => this._autoScroll(e));
     container.addEventListener('keydown', (e) => this._keydown(e));
     // Lines as long as the pane allows, re-flowed when the window is resized.
     if (this.opts.autoWidth && 'ResizeObserver' in window) {
@@ -294,6 +297,22 @@ class SeqView {
     }
     const pos = this._posFromEvent(e);
     if (pos === null) return;
+    // A double click inside the selection keeps it and asks what to make of it. Its first click has
+    // already put the caret there, so the selection from before that click is the one brought back.
+    if (e.detail <= 1) {
+      const sel = this.selection;
+      this._selBefore = sel && sel.start !== sel.end ? { ...sel } : null;
+    } else if (this._selBefore && this.onSelectionDblClick && this._inside(this._selBefore, pos)) {
+      e.preventDefault();
+      this._drag = null;
+      this.selection = { ...this._selBefore };
+      this._anchor = this.selection.start;
+      this.caret = this.selection.end;
+      this.render();
+      this.onSelect?.(this.selection);
+      this.onSelectionDblClick(e);
+      return;
+    }
     this.container.focus({ preventScroll: true });
     this._drag = pos;
     if (e.shiftKey && this._anchor !== null) {
@@ -375,8 +394,57 @@ class SeqView {
       return;
     }
     if (this._drag === null || this._drag === undefined) return;
-    const pos = this._posFromEvent(e);
-    if (pos === null) return;
+    this._dragTo(this._posFromEvent(e));
+  }
+
+  /** Whether a position is within a selection (one through the origin too). */
+  _inside(sel, pos) {
+    return sel.start <= sel.end ? pos >= sel.start && pos <= sel.end : pos >= sel.start || pos <= sel.end;
+  }
+
+  /** The base nearest a point on screen: on the line of bases closest to it, as a click there would be. */
+  _posAtPoint(x, y) {
+    let best = null;
+    let gap = Infinity;
+    for (const row of this.container.querySelectorAll('.seqmap-row.bases')) {
+      const r = row.getBoundingClientRect();
+      const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      if (d < gap) { gap = d; best = row; }
+      if (d === 0) break;
+    }
+    if (!best) return null;
+    const rect = best.getBoundingClientRect();
+    const len = Number(best.dataset.len);
+    return Number(best.dataset.start) + Math.max(0, Math.min(len, Math.round((x - rect.left) / this._charWidth())));
+  }
+
+  /** Near the top or bottom of the pane while dragging a selection: scroll, faster nearer the edge. */
+  _autoScroll(e) {
+    if (this._drag === null || this._drag === undefined) { this._scrollSpeed = 0; return; }
+    const scroller = this._scrollParent();
+    const whole = scroller === document.scrollingElement;
+    const top = whole ? 0 : scroller.getBoundingClientRect().top;
+    const bottom = whole ? window.innerHeight : scroller.getBoundingClientRect().bottom;
+    const EDGE = 40;
+    let speed = 0;
+    if (e.clientY < top + EDGE) speed = -Math.ceil((top + EDGE - e.clientY) / 3);
+    else if (e.clientY > bottom - EDGE) speed = Math.ceil((e.clientY - (bottom - EDGE)) / 3);
+    this._scrollSpeed = Math.max(-60, Math.min(60, speed));
+    this._scrollPoint = { x: e.clientX, y: Math.max(top + 2, Math.min(bottom - 2, e.clientY)) };
+    if (!this._scrollSpeed || this._scrollFrame) return;
+    const step = () => {
+      if (!this._scrollSpeed || this._drag === null || this._drag === undefined) { this._scrollFrame = null; return; }
+      const before = scroller.scrollTop;
+      scroller.scrollTop += this._scrollSpeed;
+      if (scroller.scrollTop !== before) this._dragTo(this._posAtPoint(this._scrollPoint.x, this._scrollPoint.y));
+      this._scrollFrame = requestAnimationFrame(step);
+    };
+    this._scrollFrame = requestAnimationFrame(step);
+  }
+
+  /** The selection dragged from where the mouse went down to ``pos``. */
+  _dragTo(pos) {
+    if (pos === null || this._drag === null || this._drag === undefined) return;
     const sel = { start: Math.min(this._drag, pos), end: Math.max(this._drag, pos) };
     if (sel.start === sel.end) return;
     this.aaSelection = null;

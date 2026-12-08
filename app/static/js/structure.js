@@ -13,11 +13,15 @@ const Structure = {
   FAINT: '#94a3b8',
   _asked: new Map(),
 
-  /** primer3's structures for a pair, asked once per pair however often they are shown. */
+  /**
+   * primer3's structures for a pair, or for one primer when ``reverse`` is null, asked once however often
+   * they are shown; under the lab's Tm conditions (TmSettings), so they assume the reaction the Tm does.
+   */
   fetch(forward, reverse, bisulfite = false) {
-    const key = `${forward}|${reverse}|${bisulfite}`;
+    const conditions = typeof TmSettings !== 'undefined' ? TmSettings.current() : undefined;
+    const key = `${forward}|${reverse}|${bisulfite}|${JSON.stringify(conditions || {})}`;
     if (!this._asked.has(key)) {
-      const asked = API.post('/api/tools/primer-structures', { forward, reverse, bisulfite });
+      const asked = API.post('/api/tools/primer-structures', { forward, reverse: reverse ?? null, bisulfite, conditions });
       asked.catch(() => this._asked.delete(key));
       this._asked.set(key, asked);
     }
@@ -26,6 +30,7 @@ const Structure = {
 
   /** The five structures of a pair, titled, in the order they are shown. */
   list(res) {
+    if (!res.reverse) return [['Hairpin', res.forward.hairpin], ['Self-dimer', res.forward.homodimer]];
     return [
       ['Forward primer, hairpin', res.forward.hairpin], ['Forward primer, self-dimer', res.forward.homodimer],
       ['Reverse primer, hairpin', res.reverse.hairpin], ['Reverse primer, self-dimer', res.reverse.homodimer],
@@ -34,7 +39,8 @@ const Structure = {
 
   /** What a structure is: its Tm, ΔG and the form drawn, or that none was found. */
   about(r) {
-    return r ? `Tm ${r.tm} °C · ΔG ${r.dg} kcal/mol${r.form ? ` · as ${r.form}` : ''}` : 'none found';
+    // Below 0 °C it cannot form in any reaction: said so, rather than as a negative Tm.
+    return r ? `Tm ${r.tm < 0 ? 'below 0' : r.tm} °C · ΔG ${r.dg} kcal/mol${r.form ? ` · as ${r.form}` : ''}` : 'none found';
   },
 
   /** Columns of a duplex: { top, bottom, paired } each, top 5'→3' and bottom 3'→5' left to right; null if unreadable. */
@@ -315,12 +321,14 @@ const Structure = {
       asked = true;
       body.replaceChildren(el('span', { class: 'spin' }));
       try {
-        const all = this.list(await this.fetch(forward, reverse, bisulfite));
+        const res = await this.fetch(forward, reverse, bisulfite);
+        const all = this.list(res);
         const top = Math.max(...all.map(([, r]) => (r ? r.tm : -Infinity)));
         body.replaceChildren(
           el('p', { class: 'hint' }, 'The most stable structure of each kind primer3 finds, paired bases joined '
             + '(thicker for G–C). Below about 40 °C, well under the annealing temperature, they seldom matter.'),
-          ...all.map(([t, r]) => this.figure(t, r, r && r.tm === top && top > -Infinity)));
+          ...all.map(([t, r]) => this.figure(t, r, r && r.tm === top && top > -Infinity)),
+          res.about && typeof TmSettings !== 'undefined' ? TmSettings.aboutLine(res.about.structures) : null);
       } catch (err) {
         asked = false;
         body.replaceChildren(el('div', { class: 'alert alert-error', text: err.message }));
@@ -376,8 +384,9 @@ const Structure = {
     const picture = await svgToPng(this.sheet(res));
     return {
       blocks: [
-        { type: 'text', html: '<p>Hairpins and dimers of the pair, the most stable of each kind primer3 finds, '
-          + `paired bases joined (thicker for G–C)${bisulfite ? '; each drawn converted or unconverted, whichever is the more stable' : ''}.</p>`
+        { type: 'text', html: `<p>Hairpins and dimers of ${reverse == null ? 'the primer' : 'the pair'}, the most stable of each kind primer3 finds, `
+          + `paired bases joined (thicker for G–C)${bisulfite ? '; each drawn converted or unconverted, whichever is the more stable' : ''}.`
+          + `${res.about ? ` ${esc(res.about.structures.package)}; ${esc(res.about.structures.conditions)}.` : ''}</p>`
           + Notebook.picture(index, 'Hairpins and dimers') },
         Notebook.table('Hairpins and dimers', [['Structure'], ['Tm', 'number', '°C'], ['ΔG', 'number', 'kcal/mol']],
           this.list(res).map(([t, r]) => [t, r ? r.tm : '', r ? r.dg : ''])),

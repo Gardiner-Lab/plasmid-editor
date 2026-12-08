@@ -39,6 +39,12 @@ def oligo_report(oligo: str, **kw) -> Dict[str, Any]:
             'reverse_complement': reverse_complement(s)}
 
 
+def _melting(oligo: str):
+    """The lab's default Tm (dnakit/melting.py): imported here, as melting imports this module's neighbours."""
+    from .melting import melting
+    return melting(oligo)
+
+
 def find_binding_sites(template: str, primer: str, circular: bool = False,
                        min_anneal: int = 15, max_mismatches: int = 0) -> List[Dict[str, Any]]:
     """
@@ -79,7 +85,7 @@ def find_binding_sites(template: str, primer: str, circular: bool = False,
                 fstart, fend = (n - end_on_s) % n, (n - start_on_s) % n or n
             hits.append({'strand': strand, 'start': fstart, 'end': fend, 'anneal_length': anneal_len,
                          'mismatches': mism, 'tail': p[:len(p) - anneal_len],
-                         'anneal_tm': tm(p[-anneal_len:])})
+                         'anneal_tm': _melting(p[-anneal_len:])})
     return hits
 
 
@@ -173,33 +179,41 @@ def _drawn(found: List[Tuple[str, Any]]) -> Optional[Dict[str, Any]]:
             'lines': list(r.ascii_structure_lines or [])}
 
 
-def structures(forward: str, reverse: str,
-               forms: Optional[Callable[[str], List[Tuple[str, str]]]] = None) -> Dict[str, Any]:
+def structures(forward: str, reverse: Optional[str] = None,
+               forms: Optional[Callable[[str], List[Tuple[str, str]]]] = None,
+               cond: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     The strongest hairpin and self-dimer of each primer, and the dimer of the two, as primer3
     finds and draws them (``lines``, its ASCII drawing); each is None when primer3 finds none.
+    With no reverse primer, one primer alone: its hairpin and self-dimer, and no dimer of two.
 
     ``forms`` turns a degenerate primer into the concrete sequences it is measured as, each with
     a label (bisulfite primers: converted and unconverted); the strongest of them is the one drawn.
+    ``cond`` are the conditions of the Tm beside them (dnakit/melting.py), so both assume one reaction.
     """
+    from .melting import thermo_args
+    kw = thermo_args(cond)
     allowed = set('ACGTYR' if forms else 'ACGT')
     forms = forms or (lambda s: [('', s)])
     seqs = {}
-    for name, raw in (('forward', forward), ('reverse', reverse)):
+    given = (('forward', forward), ('reverse', reverse)) if reverse is not None else (('forward', forward),)
+    for name, raw in given:
         s = clean_sequence(raw or '').upper()
+        label = f'the {name} primer' if reverse is not None else 'the primer'
         if not s:
-            raise ValueError(f'the {name} primer is empty')
+            raise ValueError(f'{label} is empty')
         if set(s) - allowed:
-            raise ValueError(f'the {name} primer has bases other than {"".join(sorted(allowed))}')
+            raise ValueError(f'{label} has bases other than {"".join(sorted(allowed))}')
         if len(s) > STRUCTURE_MAX:
-            raise ValueError(f'the {name} primer is {len(s)} nt; primer3 draws structures of oligos up to {STRUCTURE_MAX} nt')
+            raise ValueError(f'{label} is {len(s)} nt; primer3 draws structures of oligos up to {STRUCTURE_MAX} nt')
         seqs[name] = forms(s)
     out: Dict[str, Any] = {}
     for name, fs in seqs.items():
         out[name] = {
-            'hairpin': _drawn([(f, primer3.calc_hairpin(s, output_structure=True)) for f, s in fs]),
-            'homodimer': _drawn([(f, primer3.calc_homodimer(s, output_structure=True)) for f, s in fs]),
+            'hairpin': _drawn([(f, primer3.calc_hairpin(s, output_structure=True, **kw)) for f, s in fs]),
+            'homodimer': _drawn([(f, primer3.calc_homodimer(s, output_structure=True, **kw)) for f, s in fs]),
         }
-    out['heterodimer'] = _drawn([(f, primer3.calc_heterodimer(a, b, output_structure=True))
-                                 for (f, a), (_, b) in zip(seqs['forward'], seqs['reverse'])])
+    if 'reverse' in seqs:
+        out['heterodimer'] = _drawn([(f, primer3.calc_heterodimer(a, b, output_structure=True, **kw))
+                                     for (f, a), (_, b) in zip(seqs['forward'], seqs['reverse'])])
     return out
