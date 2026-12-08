@@ -168,11 +168,12 @@ const Primers = {
   async save(button, doc, list, { purpose = 'PCR' } = {}) {
     button.disabled = true;
     try {
-      const target = (site) => `${doc.name || ''} ${fmt(site.start + 1)}–${fmt(site.end)}`;
+      // A primer edited so it no longer binds has no site: its target is the sequence alone.
+      const target = (site) => (site ? `${doc.name || ''} ${fmt(site.start + 1)}–${fmt(site.end)}` : doc.name || '');
       const { primers } = await Stocks.call('POST', '/primers/many', { primers: list.map((p) => ({
         name: p.name, sequence: p.sequence, direction: p.direction, target: target(p.site), purpose })) });
-      list.forEach((p, i) => { p.site.stock = primers[i]; });
-      const sites = list.map((p) => p.site);
+      list.forEach((p, i) => { if (p.site) p.site.stock = primers[i]; });
+      const sites = list.map((p) => p.site).filter(Boolean);
       const named = Editor.doc === doc ? doc.features.filter((f) => f.type === 'primer_bind'
         && sites.some((s) => s.strand === f.strand && s.start === f.start && s.end === f.end && f.name === s.label)) : [];
       if (named.length) {
@@ -222,7 +223,11 @@ const Primers = {
         const from = el('input', { type: 'number', id: 'spFrom', min: 1, max: n, value: sel.start + 1 });
         const to = el('input', { type: 'number', id: 'spTo', min: 1, max: n, value: sel.end });
         const tail = el('input', { type: 'text', id: 'spTail', class: 'mono', placeholder: 'optional, e.g. GGTCTCA' });
-        const shown = el('input', { type: 'text', class: 'mono', readonly: true });
+        // The primer itself can be edited: a base changed, one added or taken away. Then it is measured as
+        // typed, and placed where it binds; From, To, the strand or the tail build it from the selection again.
+        const shown = el('input', { type: 'text', id: 'spSeq', class: 'mono', spellcheck: 'false', autocomplete: 'off' });
+        const editedNote = el('div', { class: 'hint', hidden: true },
+          'Edited by hand. Change From, To, the strand or the tail to build it from the selection again.');
         const out = el('div', { style: 'margin-top:.6rem' });
         body.append(
           TmSettings.control(() => run()),
@@ -231,12 +236,20 @@ const Primers = {
             el('div', { class: 'field' }, el('label', { for: 'spFrom' }, 'From'), from),
             el('div', { class: 'field' }, el('label', { for: 'spTo' }, 'To'), to)),
           el('div', { class: 'field' }, el('label', { for: 'spTail' }, "5′ tail"), tail),
-          el('div', { class: 'field' }, el('label', {}, "The primer, 5′→3′"), shown),
+          el('div', { class: 'field' }, el('label', { for: 'spSeq' }, "The primer, 5′→3′ (editable)"), shown, editedNote),
           out);
 
         let timer = null;
         let asked = 0;
+        let edited = false;
         const read = () => {
+          if (edited) {
+            const typed = shown.value.toUpperCase().replace(/U/g, 'T').replace(/[\s\-0-9]/g, '');
+            const a = Math.max(1, Math.min(n, Number(from.value) || 1)) - 1;
+            const b = Math.max(1, Math.min(n, Number(to.value) || n));
+            return { edited: true, start: Math.min(a, b), end: Math.max(a, b), strand: Number(strand.value),
+              binding: typed, full: typed, tail: '' };
+          }
           const a = Math.max(1, Math.min(n, Number(from.value) || 1)) - 1;
           const b = Math.max(1, Math.min(n, Number(to.value) || n));
           const region = doc.sequence.slice(Math.min(a, b), Math.max(a, b)).toUpperCase();
@@ -247,7 +260,12 @@ const Primers = {
         };
         const run = async () => {
           const p = read();
-          shown.value = p.full;
+          if (!p.edited) shown.value = p.full;
+          editedNote.hidden = !p.edited;
+          if (/[^ACGT]/.test(p.full)) {
+            out.replaceChildren(el('p', { class: 'hint' }, 'Only A, C, G and T can be measured.'));
+            return;
+          }
           if (p.full.length < 8 || p.full.length > 60) {
             out.replaceChildren(el('p', { class: 'hint' }, `The primer is ${p.full.length} nt: from 8 to 60 nt can be measured.`));
             return;
@@ -264,8 +282,10 @@ const Primers = {
           }
         };
         const later = () => { clearTimeout(timer); timer = setTimeout(run, 300); };
-        [from, to, tail].forEach((f) => f.addEventListener('input', later));
-        strand.addEventListener('change', run);
+        const fromSelection = () => { edited = false; later(); };
+        [from, to, tail].forEach((f) => f.addEventListener('input', fromSelection));
+        strand.addEventListener('change', () => { edited = false; run(); });
+        shown.addEventListener('input', () => { edited = true; later(); });
         run();
       },
       buttons: [{ label: 'Close', kind: 'secondary' }],
@@ -274,14 +294,22 @@ const Primers = {
 
   singleResult(out, doc, p, res) {
     const r = res.primers[0];
+    if (p.edited) {
+      // Typed by hand: it sits where it binds, the site nearest the selection if it binds more than once.
+      const near = (r.sites || []).slice().sort((x, y) => Math.abs(x.start - p.start) - Math.abs(y.start - p.start))[0];
+      p = near ? { ...p, start: near.start, end: near.end, strand: near.strand } : { ...p, unplaced: true };
+    }
     const label = p.strand === 1 ? 'Forward primer' : 'Reverse primer';
-    const site = { strand: p.strand, start: p.start, end: p.end, label };
+    const site = p.unplaced ? null : { strand: p.strand, start: p.start, end: p.end, label };
     // Where else it binds on this sequence: its last 15 nt matching exactly.
-    const others = (r.sites || []).filter((s) => !(s.strand === p.strand && s.start === p.start && s.end === p.end));
+    const others = (r.sites || []).filter((s) => !(site && s.strand === p.strand && s.start === p.start && s.end === p.end));
     out.replaceChildren(
       el('p', {}, el('b', {}, this.summary(r))),
+      p.edited ? el('p', { class: p.unplaced ? 'alert alert-warning' : 'hint' }, p.unplaced
+        ? 'As edited, its 3′ end no longer matches this sequence (its last 15 nt matching exactly), so it is not placed on it.'
+        : `As edited, it binds ${fmt(p.start + 1)}–${fmt(p.end)} ${p.strand === 1 ? '→' : '←'}.`) : null,
       el('p', { class: 'hint' }, `Hairpin: ${Structure.about(r.hairpin)} · Self-dimer: ${Structure.about(r.homodimer)}`),
-      r.sites ? el('p', { class: others.length ? 'alert alert-warning' : 'hint' }, others.length
+      r.sites && !p.unplaced ? el('p', { class: others.length ? 'alert alert-warning' : 'hint' }, others.length
         ? [`It also binds ${others.length} other place${others.length === 1 ? '' : 's'} on this sequence: `,
           others.slice(0, 6).map((s, i) => [i ? ', ' : '', `${fmt(s.start + 1)}–${fmt(s.end)} ${s.strand === 1 ? '→' : '←'}`]),
           others.length > 6 ? ' …' : '', '.']
@@ -293,19 +321,21 @@ const Primers = {
         Stocks.enabled() ? el('button', {
           class: 'btn btn-sm', type: 'button', title: "Add it to the lab's primers in Lab Stocks, numbered there",
           onclick: (e) => this.save(e.currentTarget, doc, [{ name: `${(doc.name || 'primer').slice(0, 60)}-${p.strand === 1 ? 'F' : 'R'}`,
-            sequence: p.full, direction: p.strand === 1 ? 'forward' : 'reverse', site }], { about: res.about }),
+            sequence: p.full, direction: p.strand === 1 ? 'forward' : 'reverse', ...(site ? { site } : {}) }], { about: res.about }),
         }, 'Save to primer stock') : null,
-        el('button', { class: 'btn btn-sm btn-secondary', type: 'button', onclick: () => this.annotate([site]) }, 'Annotate binding site'),
+        site ? el('button', { class: 'btn btn-sm btn-secondary', type: 'button', onclick: () => this.annotate([site]) }, 'Annotate binding site') : null,
         Notebook.button('The primer, with its sequence, Tm and GC, and its hairpin and self-dimer drawn.', async () => {
           const drawn = await Structure.notebook(p.full, null, 0);
           return {
             pictures: [drawn.picture],
             section: {
-              type: 'section', title: `Primer: ${doc.name || 'Untitled'} ${fmt(p.start + 1)}–${fmt(p.end)}`,
+              type: 'section', title: `Primer: ${doc.name || 'Untitled'}${site ? ` ${fmt(p.start + 1)}–${fmt(p.end)}` : ''}`,
               source: { kind: 'primers', id: doc.id || '', name: doc.name || '' },
               blocks: [
-                { type: 'text', html: `<p>A ${p.strand === 1 ? 'forward' : 'reverse'} primer on ${fmt(p.start + 1)}–${fmt(p.end)} of `
-                  + `${Notebook.plasmid(doc)}. ${esc(TmSettings.aboutText(res.about))}</p>` },
+                { type: 'text', html: (site
+                  ? `<p>A ${p.strand === 1 ? 'forward' : 'reverse'} primer on ${fmt(p.start + 1)}–${fmt(p.end)} of ${Notebook.plasmid(doc)}`
+                  : `<p>A primer edited from a selection of ${Notebook.plasmid(doc)}, not binding it as edited`)
+                  + `${p.edited ? ' (edited by hand)' : ''}. ${esc(TmSettings.aboutText(res.about))}</p>` },
                 Notebook.table('Primer', [["Sequence 5'→3'"], ["5' tail"], ['Length', 'number', 'nt'], ['Tm', 'number', '°C'],
                   ['GC', 'number', '%'], ['Ordered', 'check']], [[p.full, p.tail, p.full.length, r.tm, r.gc, null]]),
                 ...drawn.blocks,

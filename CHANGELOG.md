@@ -6,6 +6,14 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-08
+
+### Changed
+- **The primer in Primer from selection can be edited.** Change a base, add a few at the 5′ end or take
+  some away, and it is measured as typed and placed where it now binds (the site nearest the selection).
+  Edited so its 3′ end no longer matches, it is still measured, said not to bind, and can still be saved
+  to Lab Stocks. Changing From, To, the strand or the tail builds it from the selection again.
+
 ## [0.31.0] - 2026-12-08
 
 ### Changed
