@@ -1,7 +1,8 @@
 """
 Who sees a plasmid, inside the lab suite: its owner's chair group (labs that
-work together, set by an administrator), read-only beyond the owner's own labs;
-and administrators. A lab in no chair group keeps its plasmids to itself, and
+work together, set by an administrator), read-only beyond the owner's own labs.
+Being an administrator adds nothing: an administrator sees what the labs they
+are in see, and in no lab only their own. A lab in no chair group keeps its plasmids to itself, and
 nothing is seen by every lab: the old "public" setting is no longer read.
 Someone may be in several labs.
 """
@@ -14,16 +15,18 @@ import pytest
 from tests.test_shared_accounts import _moclo_users_db
 
 READ = b'>r1\n' + b'ACGT' * 50 + b'\n'
-PEOPLE = ('ana', 'ben', 'lead', 'zoe', 'max', 'tom', 'boss')
+PEOPLE = ('ana', 'ben', 'lead', 'zoe', 'max', 'tom', 'boss', 'chief')
+ADMINS = ('boss', 'chief')     # boss is in no lab; chief is a member of Jones Lab
 
 
 def _suite(tmp_dbs, monkeypatch, chair_groups: bool):
-    """Gardiner Lab (ana, ben, lead; max too), Smith Lab (zoe, max), Jones Lab (tom);
-    with chair groups, Gardiner and Smith are in one and Jones in none."""
+    """Gardiner Lab (ana, ben, lead; max too), Smith Lab (zoe, max), Jones Lab (tom, chief);
+    with chair groups, Gardiner and Smith are in one and Jones in none. boss and chief
+    are administrators; boss is in no lab."""
     monkeypatch.setenv('SUITE_AUTH', 'proxy')
     suite = f"{tmp_dbs['dir']}/suite.db"
     monkeypatch.setenv('SUITE_DATABASE_PATH', suite)
-    _moclo_users_db(tmp_dbs['moclo'], [(f'm-{u}', u, f'{u}-password', 1 if u == 'boss' else 0)
+    _moclo_users_db(tmp_dbs['moclo'], [(f'm-{u}', u, f'{u}-password', 1 if u in ADMINS else 0)
                                        for u in PEOPLE])
     conn = sqlite3.connect(suite)
     if chair_groups:
@@ -44,7 +47,7 @@ def _suite(tmp_dbs, monkeypatch, chair_groups: bool):
         INSERT INTO lab_members VALUES ('ana', 'g', 'member', 0, '1'), ('ben', 'g', 'member', 0, '2'),
                                        ('lead', 'g', 'lab_lead', 0, '3'), ('zoe', 's', 'member', 0, '4'),
                                        ('max', 's', 'member', 0, '5'), ('max', 'g', 'member', 0, '6'),
-                                       ('tom', 'j', 'member', 0, '7');
+                                       ('tom', 'j', 'member', 0, '7'), ('chief', 'j', 'member', 0, '8');
     """)
     conn.commit()
     conn.close()
@@ -75,14 +78,13 @@ def _make(client, name='pGard', owner='ana'):
 def test_a_plasmid_is_its_chair_groups(chair, client):
     pid = _make(client)['id']
     status = lambda name: client.get(f'/api/sequences/{pid}', headers=who(name)).status_code
-    # Gardiner Lab, and Smith Lab in its chair group; not Jones Lab, in none.
-    assert [status(n) for n in PEOPLE] == [200, 200, 200, 200, 200, 403, 200]
+    # Gardiner Lab, and Smith Lab in its chair group; not Jones Lab, in none, nor the administrators.
+    assert [status(n) for n in PEOPLE] == [200, 200, 200, 200, 200, 403, 403, 403]
     listed = lambda name: {s['name'] for s in client.get('/api/sequences', headers=who(name)).get_json()['sequences']}
     assert 'pGard' in listed('zoe') and 'pGard' not in listed('tom')
-    # Only its owner, her lead and administrators change it; the chair group looks.
+    # Only its owner and her lead change it; the chair group looks.
     change = lambda name: client.get(f'/api/sequences/{pid}', headers=who(name)).get_json()['sequence']['can_change']
-    assert (change('ana'), change('lead'), change('boss'), change('ben'), change('zoe')) == \
-        (True, True, True, False, False)
+    assert (change('ana'), change('lead'), change('ben'), change('zoe')) == (True, True, False, False)
     assert client.patch(f'/api/sequences/{pid}', headers=who('zoe'),
                         json={'golden_gate': True, 'sync': False}).status_code == 403
 
@@ -110,8 +112,8 @@ def test_a_plasmid_ticked_public_before_drops_back_to_its_chair_group(chair, cli
 def test_without_chair_groups_a_plasmid_is_its_labs(labs, client):
     pid = _make(client)['id']
     status = lambda name: client.get(f'/api/sequences/{pid}', headers=who(name)).status_code
-    # All of Gardiner Lab (Max too, who is in it as well); not Smith Lab's Zoe.
-    assert [status(n) for n in PEOPLE] == [200, 200, 200, 403, 200, 403, 200]
+    # All of Gardiner Lab (Max too, who is in it as well); not Smith Lab's Zoe, nor the administrators.
+    assert [status(n) for n in PEOPLE] == [200, 200, 200, 403, 200, 403, 403, 403]
 
 
 def test_sequencing_is_seen_by_the_chair_group_and_added_by_the_owners_labs(chair, client):
@@ -145,11 +147,11 @@ def test_feature_entries_of_someone_who_left_reach_their_labs_lead(chair, client
     conn.execute("INSERT INTO archived VALUES ('ana', '2026-11-08', 'lead')")
     conn.commit()
     conn.close()
-    assert 'anaTag' in names('lead') and 'anaTag' in names('boss')
-    assert 'anaTag' not in names('ben') and 'anaTag' not in names('tom')
+    assert 'anaTag' in names('lead')
+    assert not {'anaTag'} & (names('ben') | names('tom') | names('boss') | names('chief'))
 
 
-def test_a_sequence_is_deleted_by_its_uploader_their_lab_admin_and_administrators(chair, client, tmp_dbs):
+def test_a_sequence_is_deleted_by_its_uploader_and_their_lab_admin(chair, client, tmp_dbs):
     # The suite keeps a lab admin as a lab lead with lab_admin set.
     conn = sqlite3.connect(f"{tmp_dbs['dir']}/suite.db")
     conn.execute("UPDATE lab_members SET lab_admin = 1 WHERE username = 'lead'")
@@ -159,13 +161,13 @@ def test_a_sequence_is_deleted_by_its_uploader_their_lab_admin_and_administrator
     flag = lambda name: {s['name']: s['can_delete'] for s in
                          client.get('/api/sequences', headers=who(name)).get_json()['sequences']}
     # Ana uploaded them; Ben is her lab mate, Zoe in the chair group: they only look.
-    assert [flag(n)['pOne'] for n in ('ana', 'lead', 'boss', 'ben', 'zoe')] == [True, True, True, False, False]
+    assert [flag(n)['pOne'] for n in ('ana', 'lead', 'ben', 'zoe')] == [True, True, False, False]
     delete = lambda name, pid: client.delete(f'/api/sequences/{pid}', headers=who(name))
     assert delete('ben', pids['pOne']).status_code == 403
     assert 'uploaded' in delete('zoe', pids['pOne']).get_json()['error']
-    assert delete('tom', pids['pOne']).status_code == 403
+    assert [delete(n, pids['pOne']).status_code for n in ('tom', 'boss', 'chief')] == [403, 403, 403]
     assert [delete(n, pids[p]).status_code for n, p in
-            (('ana', 'pOne'), ('lead', 'pTwo'), ('boss', 'pThree'))] == [200, 200, 200]
+            (('ana', 'pOne'), ('lead', 'pTwo'), ('ana', 'pThree'))] == [200, 200, 200]
     assert not client.get('/api/sequences', headers=who('ana')).get_json()['sequences']
 
 
@@ -193,3 +195,42 @@ def test_my_sequences_says_whose_each_sequence_is(chair, client):
     rows = {s['name']: s for s in client.get('/api/sequences', headers=who('ana')).get_json()['sequences']}
     assert {n: (r['owner'], r['mine'], r['my_lab']) for n, r in rows.items()} == {
         'pAna': ('ana', True, True), 'pBen': ('ben', False, True), 'pZoe': ('zoe', False, False)}
+
+
+def test_an_administrator_gets_nothing_for_being_one(chair, client):
+    """boss (in no lab) sees only their own; chief (a member of Jones Lab) what Jones Lab sees."""
+    gard = _make(client, 'pGard')                       # Gardiner Lab, chair group c1
+    jones = _make(client, 'pJones', owner='tom')        # Jones Lab, in no chair group
+    own = _make(client, 'pBoss', owner='boss')
+    listed = lambda name: {s['name'] for s in client.get('/api/sequences', headers=who(name)).get_json()['sequences']}
+    assert listed('boss') == {'pBoss'}
+    assert listed('chief') == {'pJones'}
+    status = lambda name, pid: client.get(f'/api/sequences/{pid}', headers=who(name)).status_code
+    assert (status('boss', gard['id']), status('boss', jones['id']), status('boss', own['id'])) == (403, 403, 200)
+    assert (status('chief', gard['id']), status('chief', jones['id']), status('chief', own['id'])) == (403, 200, 403)
+    # A member of Jones Lab, not its lead: chief looks at Tom's plasmid but does not change or delete it.
+    seen = client.get(f"/api/sequences/{jones['id']}", headers=who('chief')).get_json()['sequence']
+    assert seen['can_change'] is False
+    assert client.patch(f"/api/sequences/{jones['id']}", headers=who('chief'),
+                        json={'golden_gate': True, 'sync': False}).status_code == 403
+    for name in ADMINS:
+        for pid in (gard['id'], jones['id']):
+            assert client.delete(f'/api/sequences/{pid}', headers=who(name)).status_code == 403
+        assert client.get(f"/api/sequences/{gard['id']}/export/genbank", headers=who(name)).status_code == 403
+        assert client.get(f"/api/sequences/{gard['id']}/reads", headers=who(name)).status_code == 403
+    assert client.delete(f"/api/sequences/{own['id']}", headers=who('boss')).status_code == 200
+    assert listed('ana') >= {'pGard'} and listed('tom') == {'pJones'}
+
+
+def test_an_administrator_who_leads_a_lab_has_a_leads_rights_there_only(chair, client, tmp_dbs):
+    conn = sqlite3.connect(f"{tmp_dbs['dir']}/suite.db")
+    conn.execute("UPDATE lab_members SET role = 'lab_lead', lab_admin = 1 WHERE username = 'chief'")
+    conn.commit()
+    conn.close()
+    jones = _make(client, 'pJones', owner='tom')
+    gard = _make(client, 'pGard')
+    seen = client.get(f"/api/sequences/{jones['id']}", headers=who('chief')).get_json()['sequence']
+    assert seen['can_change'] is True
+    assert client.get(f"/api/sequences/{gard['id']}", headers=who('chief')).status_code == 403
+    assert client.delete(f"/api/sequences/{gard['id']}", headers=who('chief')).status_code == 403
+    assert client.delete(f"/api/sequences/{jones['id']}", headers=who('chief')).status_code == 200

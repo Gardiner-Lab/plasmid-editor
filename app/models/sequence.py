@@ -217,7 +217,7 @@ class StoredSequence:
         with get_connection() as conn:
             return [dict(r, circular=bool(r['circular']), golden_gate=bool(r['golden_gate']),
                          shared=bool(r['shared']), confirmed=bool(r['confirmed_at']),
-                         # Its uploader, their labs' leads and lab admins, and administrators.
+                         # Its uploader, and their labs' leads and lab admins.
                          can_delete=user.oversees(r['owner_id'], owners),
                          # For the My sequences filters and its By column.
                          owner=owners[r['owner_id']].username if r['owner_id'] in owners else None,

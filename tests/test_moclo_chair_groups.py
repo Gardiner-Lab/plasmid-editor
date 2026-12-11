@@ -2,7 +2,7 @@
 The MoClo library card follows the MoClo Library Tool's own rule: a record is
 seen by the chair group of whoever added it, by chair groups that group shares
 its library with, and by everyone when it is a reference record (the built-in
-toolkit, or one marked in MoClo). Administrators see everything.
+toolkit, or one marked in MoClo). Being an administrator adds nothing.
 """
 
 import sqlite3
@@ -73,7 +73,9 @@ def test_the_moclo_card_is_the_chair_groups(library, client):
     # Ana's (also one recorded by user id), the toolkit's and a marked reference part; not Tom's.
     assert _parts(client, 'zoe') == {'anaCDS', 'anaOld', 'toolkitFiller', 'markedKit'}
     assert _parts(client, 'tom') == {'tomCDS', 'toolkitFiller', 'markedKit'}
-    assert _parts(client, 'boss') == {'anaCDS', 'anaOld', 'tomCDS', 'toolkitFiller', 'markedKit'}
+    # An administrator in no lab: the toolkit and reference parts only.
+    assert _parts(client, 'boss') == {'toolkitFiller', 'markedKit'}
+    assert client.get('/api/moclo/parts/p-ana', headers=who('boss')).status_code == 403
     assert client.get('/api/moclo/parts/p-ana', headers=who('tom')).status_code == 403
     assert client.get('/api/moclo/parts/p-ana', headers=who('zoe')).status_code == 200
     assert client.post('/api/moclo/import', headers=who('tom'),

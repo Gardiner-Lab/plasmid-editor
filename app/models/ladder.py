@@ -2,8 +2,9 @@
 DNA ladders for the virtual gel: the standard ones (dnakit.restriction.LADDERS),
 and those people make. A ladder someone makes is used by everyone in their
 chair group - the labs that work together, as the suite sets them, their own
-labs among them; without chair groups, by their own labs. Only its maker (or
-an administrator) changes or removes it.
+labs among them; without chair groups, by their own labs. Its maker, or a lab
+admin (lab lead) of any lab who can use it, changes or removes it; being an
+administrator of the suite gives no say over ladders.
 """
 
 import json
@@ -82,14 +83,15 @@ def _labs_of(owner: Optional[User]) -> set:
 
 
 def can_use(user: User, ladder: Dict[str, Any], owner: Optional[User] = None) -> bool:
-    if user.is_admin or ladder['owner_id'] == user.id:
+    if ladder['owner_id'] == user.id:
         return True
     owner = owner or User.get_by_id(ladder['owner_id'])
     return bool(user.lab_names() & _labs_of(owner))
 
 
 def can_change(user: User, ladder: Dict[str, Any]) -> bool:
-    return user.is_admin or ladder['owner_id'] == user.id
+    """Its maker, or a lab admin of any lab (callers check can_use first)."""
+    return ladder['owner_id'] == user.id or user.is_lab_lead
 
 
 def _row(row, user: Optional[User] = None) -> Dict[str, Any]:
@@ -159,7 +161,7 @@ def update(user: User, ladder_id: str, name: Optional[str] = None, bands: Any = 
     if current is None or not can_use(user, current):
         raise LookupError('No such ladder')
     if not can_change(user, current):
-        raise PermissionError(f'Only {current["created_by"] or "its maker"} (or an administrator) changes this ladder')
+        raise PermissionError(f'Only {current["created_by"] or "its maker"} (or a lab admin) changes this ladder')
     with get_connection() as conn:
         conn.execute('UPDATE ladders SET name = ?, bands = ?, description = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
                      (_clean_name(name) if name is not None else current['name'],
@@ -174,6 +176,6 @@ def delete(user: User, ladder_id: str) -> None:
     if current is None or not can_use(user, current):
         raise LookupError('No such ladder')
     if not can_change(user, current):
-        raise PermissionError(f'Only {current["created_by"] or "its maker"} (or an administrator) removes this ladder')
+        raise PermissionError(f'Only {current["created_by"] or "its maker"} (or a lab admin) removes this ladder')
     with get_connection() as conn:
         conn.execute('DELETE FROM ladders WHERE id = ?', (ladder_id,))

@@ -6,6 +6,17 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Being an administrator no longer gives access to anyone's work.** The administrator's job is
+  accounts and access: making accounts, resetting passwords, putting people in labs (in the lab suite,
+  on the suite's dashboard). In the Sequence Editor an administrator is now an ordinary account: their
+  own sequences, what is shared with them, and in each lab they are a member of, the rights of their
+  role there. An administrator in no lab sees only their own work. Before, an administrator could open,
+  change, export and delete every sequence, remove anyone's sequencing reads, see every MoClo part,
+  backbone and plasmid, and see the feature-library entries of everyone who had left.
+- **Gel ladders are managed by lab admins.** A ladder is changed or removed by whoever made it, or by
+  a lab admin (lab lead) of any lab whose people use it; no longer by an administrator.
+
 ## [0.31.1] - 2026-12-08
 
 ### Changed

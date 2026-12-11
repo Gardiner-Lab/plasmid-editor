@@ -41,7 +41,7 @@ def stored_library(owner_id: Optional[str] = None, also: Optional[List[str]] = N
 def overseen_owners(user) -> List[str]:
     """
     The account ids of people who have left (archived) whose own feature entries this person now
-    sees: an administrator, everyone archived; a lab lead or lab admin, those of the labs they lead.
+    sees: a lab lead or lab admin, those of the labs they lead. Being an administrator adds nothing.
     """
     from app.models import suite_labs
     from app.models.user import User
@@ -54,7 +54,7 @@ def overseen_owners(user) -> List[str]:
         other = User.get_by_username(name)
         if other is None or other.id == user.id:
             continue
-        if user.is_admin or (led and led & other.lab_names()):
+        if led and led & other.lab_names():
             found.append(other.id)
     return found
 

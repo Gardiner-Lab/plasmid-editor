@@ -42,7 +42,7 @@ def _sequencing_viewable_or_404(sequence_id, user):
 
 
 def _can_change(doc, user) -> bool:
-    # The owner, an administrator, or the lead of the owner's lab.
+    # The owner, or the lead (lab admin) of one of the owner's labs.
     return doc['owner_id'] == user.id or user.oversees(doc['owner_id'])
 
 
@@ -241,13 +241,13 @@ def moclo_unlink(user, sequence_id):
 @sequences_bp.route('/<sequence_id>', methods=['DELETE'])
 @require_auth
 def delete_sequence(user, sequence_id):
-    # The person who uploaded it, the lab leads and lab admins of their labs, and administrators.
+    # The person who uploaded it, and the lab leads and lab admins of their labs.
     doc, err = _owned_or_404(sequence_id, user)
     if err:
         return err
     if not _can_change(doc, user):
-        return jsonify({'error': 'Only the person who uploaded this sequence, their lab lead or lab admin, '
-                                 'or an administrator can delete it'}), 403
+        return jsonify({'error': 'Only the person who uploaded this sequence, or their lab lead or lab admin, '
+                                 'can delete it'}), 403
     StoredSequence.delete(sequence_id)
     return jsonify({'ok': True}), 200
 
@@ -775,8 +775,8 @@ def delete_read(user, read_id):
     if err:
         return err
     if not _can_remove_read(read, doc, user):
-        return jsonify({'error': "Only the person who uploaded this read, the plasmid's owner, their lab lead "
-                                 'or lab admin, or an administrator can remove it'}), 403
+        return jsonify({'error': "Only the person who uploaded this read, the plasmid's owner, or their lab "
+                                 'lead or lab admin can remove it'}), 403
     Read.delete(read_id)
     withdrawn = StoredSequence.withdraw_unsupported(read['sequence_id'])
     return jsonify({'ok': True, 'confirmation_withdrawn': bool(withdrawn),

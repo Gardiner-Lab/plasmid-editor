@@ -1,7 +1,7 @@
 /*
  * Ladders for the virtual gel: the standard ones, and those people make. A made
  * ladder is used by everyone in its maker's chair group (their own labs among
- * them); its maker, or an administrator, changes or removes it.
+ * them); its maker, or a lab admin, changes or removes it.
  */
 
 const Ladders = {
@@ -136,7 +136,7 @@ const Ladders = {
 
         body.append(
           el('p', { class: 'hint' }, 'Ladders made here are used by everyone in your chair group, beside the standard ones. ',
-            'Only whoever made one (or an administrator) changes or removes it.'),
+            'Only whoever made one (or a lab admin) changes or removes it.'),
           list,
           el('div', { class: 'ladder-form' },
             el('div', {},

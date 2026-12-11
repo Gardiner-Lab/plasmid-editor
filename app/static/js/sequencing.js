@@ -277,7 +277,7 @@ const Sequencing = {
     }
   },
 
-  /** Hide what only the owner (or an admin) may do; viewing stays open to all. */
+  /** Hide what only the owner (or their lab lead) may do; viewing stays open to all. */
   applyPermissions() {
     const seq = this.reference;
     const canAdd = !seq || seq.can_add_reads;
@@ -529,7 +529,7 @@ const Sequencing = {
         title: r.verdict === 'sufficient' ? 'Judged sufficient' : 'Judged not sufficient',
       }, r.verdict === 'sufficient' ? '✓' : '✗') : null,
       this.statusBadge(r),
-      // The plasmid's owner, their lab lead or lab admin, administrators, and whoever uploaded the read.
+      // The plasmid's owner, their lab lead or lab admin, and whoever uploaded the read.
       (r.can_remove ?? this.reference.can_change)
         ? el('button', { class: 'tool-btn rmap-remove', title: 'Remove read', onclick: () => this.remove(r) }, glyph('trash'))
         : null));

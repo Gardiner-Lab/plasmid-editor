@@ -82,7 +82,7 @@ re-implemented independently; see [Attribution](#attribution).
   sufficient can be confirmed, and it stops being confirmed if that judgement is changed,
   cleared or its read removed
 - Alignments are **open to everyone signed in**, private plasmids included; only the owner
-  (or an admin) adds reads to a private plasmid, judges alignments and confirms
+  (or their lab lead) adds reads to a private plasmid, judges alignments and confirms
 - The sequence library shows the green check, the read count and how many alignments passed,
   linking straight to the alignments for that plasmid
 - For a plasmid linked to MoClo, confirmation is written into the MoClo record's own
@@ -153,8 +153,8 @@ There are three roles, set on the **Admin** page (`/admin`):
 
 | Role | Can |
 | --- | --- |
-| Administrator | Everything: add, rename and remove labs; set, change and clear each lab's code; give people roles and move them between labs; open and change anyone's plasmids. |
-| Lab lead | Act as an administrator for their own lab: open, change and delete its members' plasmids, including private ones, and confirm their sequencing. In the lab suite a lab admin counts as a lab lead here. See their lab's members and its code, to hand out. **Cannot** change codes, labs or roles. |
+| Administrator | Accounts and access only: add, rename and remove labs; set, change and clear each lab's code; give people roles and move them between labs. Being an administrator gives **no** access to anyone else's sequences, reads, primers or ladders: an administrator has their own work, what is shared with them, and in each lab they are a member of, the rights of their role there. In the lab suite all of this is done on the suite's dashboard. |
+| Lab lead | Oversee their own lab: open, change and delete its members' plasmids, including private ones, and confirm their sequencing; change or remove the gel ladders their chair group uses. In the lab suite a lab admin counts as a lab lead here. See their lab's members and its code, to hand out. **Cannot** change codes, labs or roles. |
 | Member | Their own work, and whatever others share. They delete the sequences they uploaded, and remove the sequencing reads they uploaded, also on a lab mate's plasmid. |
 
 Administrator status is shared with the MoClo tool, so an administrator here is one there too.

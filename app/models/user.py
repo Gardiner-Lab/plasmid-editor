@@ -18,10 +18,15 @@ USERNAME_RE = re.compile(r'^[A-Za-z0-9._-]{3,32}$')
 MIN_PASSWORD_LENGTH = 8
 
 
-# Roles, from most to least privileged:
-#   admin     everything, including the labs, their registration codes and roles
-#   lab_lead  an administrator for their own lab's members and plasmids, and can
-#             see (not change) their lab's registration code
+# Roles:
+#   admin     manages accounts and access only: the labs, their registration
+#             codes and roles (outside the lab suite; inside it, the suite's
+#             own dashboard does this). Being an administrator gives no rights
+#             over anyone's sequences, reads, primers or ladders: for those an
+#             administrator is an ordinary account, with the rights of their
+#             role in each lab they are actually in.
+#   lab_lead  oversees their own lab's members and plasmids, and can see (not
+#             change) their lab's registration code
 #   member    their own work and their lab mates' plasmids; the plasmids of the
 #             other labs in their chair group, read-only
 #
@@ -53,11 +58,12 @@ class User:
 
     @property
     def is_lab_lead(self) -> bool:
-        return self.role == 'lab_lead'
+        """Leads (or, in the suite, is lab admin of) at least one lab; administrator or not."""
+        return bool(self.lab_names(led_only=True)) or self.lab_role == 'lab_lead'
 
     @property
     def can_administer(self) -> bool:
-        """Admins and lab leads: who may open the Admin page."""
+        """Admins and lab leads: who may open the Admin page (accounts, labs and codes only)."""
         return self.role in ('admin', 'lab_lead')
 
     def lab_names(self, led_only: bool = False) -> set:
@@ -69,11 +75,12 @@ class User:
 
     def oversees(self, owner_id: str, owners: Optional[Dict[str, 'User']] = None) -> bool:
         """
-        May act for this owner: themselves; an admin for anyone; a lab lead (or
-        lab admin, which the suite stores as a lead) for the members of the labs
-        they lead. owners is an id -> User map, passed in when checking many.
+        May act for this owner: themselves; a lab lead (or lab admin, which the
+        suite stores as a lead) for the members of the labs they lead. Being an
+        administrator adds nothing. owners is an id -> User map, passed in when
+        checking many.
         """
-        if self.is_admin or owner_id == self.id:
+        if owner_id == self.id:
             return True
         led = self.lab_names(led_only=True)
         if not led:
@@ -89,12 +96,13 @@ class User:
                          seen_labs: Optional[set] = None) -> bool:
         """
         A plasmid: its owner's chair group's, read-only beyond the owner's own
-        labs (the owner, their lab mates, and so their leads); an admin's. A lab
-        in no chair group keeps its plasmids to itself. Nothing is seen by every
+        labs (the owner, their lab mates, and so their leads). Being an
+        administrator adds nothing. A lab in no chair group keeps its plasmids
+        to itself. Nothing is seen by every
         lab: the old "public" setting is no longer read. seen_labs is
         self.chair_group_labs(), passed in when checking many plasmids at once.
         """
-        if owner_id == self.id or self.is_admin:
+        if owner_id == self.id:
             return True
         other = (owners or {}).get(owner_id) if owners is not None else User.get_by_id(owner_id)
         if other is None:

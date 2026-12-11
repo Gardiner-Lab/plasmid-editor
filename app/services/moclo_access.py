@@ -9,8 +9,10 @@ assembled plasmid belongs to the labs of whoever added it, and is seen by:
 * the chair groups its chair group shares its MoClo library with (MoClo's
   `library_shares` table, kept on MoClo's dashboard);
 * everyone, when it is a reference record: the built-in toolkit (contributor or
-  owner "system") or one marked in MoClo's `library_reference` table;
-* administrators.
+  owner "system") or one marked in MoClo's `library_reference` table.
+
+Being an administrator adds nothing: an administrator sees what their own labs
+see (only their own records and the reference ones, when in no lab).
 
 The suite's teaching demo (suite.db setting 'demo.chair_group') sees its own
 records and the kits MoClo ships with (marked by 'system'), nothing more.
@@ -59,7 +61,7 @@ class MocloViewer:
         self.username = getattr(user, 'username', None)
         self.lab = getattr(user, 'lab_source', None)
         people = suite_labs.memberships()
-        self.everything = bool(getattr(user, 'is_admin', False)) or not people
+        self.everything = not people
         self._labs_of = {name: {lab.casefold() for lab, _ in entry.get('labs', []) if lab}
                          for name, entry in people.items()}
         self._names, self._reference, shares = _read_moclo()
