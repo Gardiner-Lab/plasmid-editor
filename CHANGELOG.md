@@ -6,6 +6,7 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-11
 ### Changed
 - **Being an administrator no longer gives access to anyone's work.** The administrator's job is
   accounts and access: making accounts, resetting passwords, putting people in labs (in the lab suite,
