@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.33.0] - 2026-12-12
 ### Changed
 - **Buttons and marks use the suite's icons.** Close, remove, edit, copy, download, undo and redo,
   previous and next, open in a new tab, and the ticks for sequenced plasmids and judged reads are now
