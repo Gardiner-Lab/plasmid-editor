@@ -226,7 +226,7 @@ const Tools = {
                 el('button', { class: 'chip-x', type: 'button', title: 'Take this lane off the gel', onclick: async () => {
                   this.gelLanes = this.gelLanes.filter((x) => x !== l);
                   await drawGel();
-                } }, '×'))),
+                } }, glyph('close')))),
               lanes.length > 1 ? el('button', { class: 'btn btn-sm btn-secondary', type: 'button', onclick: async () => {
                 this.gelLanes = this.gelLanes.slice(-1);
                 await drawGel();
@@ -370,7 +370,7 @@ const Tools = {
       for (const box of document.querySelectorAll('.gel-notebook')) {
         box.querySelector('.gel-notebook-done')?.remove();
         box.append(el('span', { class: 'gel-notebook-done hint' }, ' Added to ',
-          el('a', { href: Notebook.link(note), target: '_blank', rel: 'noopener' }, `${note.title} ↗`)));
+          el('a', { href: Notebook.link(note), target: '_blank', rel: 'noopener' }, `${note.title} `, glyph('external'))));
       }
     });
   },

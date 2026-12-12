@@ -213,7 +213,7 @@ const Editor = {
           ? el('span', { class: 'doc-circular', title: 'Circular', 'aria-label': 'circular' }, ' \u25CB')
           : null,
         el('button', { class: 'doc-close', type: 'button', title: 'Close', 'aria-label': `Close ${d.name || 'Untitled'}`,
-                       onclick: () => this.closeDocument(i) }, '×')),
+                       onclick: () => this.closeDocument(i) }, glyph('close'))),
     )));
     this.saveWorkspace();
   },
@@ -1167,9 +1167,9 @@ const Editor = {
           el('span', { class: 'item-meta' }, `${fmt(protein.length)} aa`)),
         el('span', { class: 'item-meta' },
           `${fmt(t.start + 1)}–${fmt(t.end)} ${t.strand === -1 ? '←' : '→'} `,
-          el('button', { class: 'tool-btn', title: 'Copy the protein', onclick: () => this.copy(protein, 'amino acid') }, '⧉'),
-          el('button', { class: 'tool-btn', title: 'Rename or change strand', onclick: () => this.editTranslation(t) }, '✎'),
-          el('button', { class: 'tool-btn', title: 'Remove this translation', onclick: () => this.removeTranslation(t) }, '✕')));
+          el('button', { class: 'tool-btn', title: 'Copy the protein', onclick: () => this.copy(protein, 'amino acid') }, glyph('copy')),
+          el('button', { class: 'tool-btn', title: 'Rename or change strand', onclick: () => this.editTranslation(t) }, glyph('pencil')),
+          el('button', { class: 'tool-btn', title: 'Remove this translation', onclick: () => this.removeTranslation(t) }, glyph('close'))));
     }));
   },
 
@@ -1268,7 +1268,7 @@ const Editor = {
         el('span', { class: 'item-meta' }, f.type)),
       el('span', { class: 'item-meta' },
         `${fmt(DNA.featLength(f, n))} bp ${f.strand === -1 ? '←' : '→'} `,
-        el('button', { class: 'tool-btn', title: 'Edit feature', onclick: () => this.editFeature(f) }, '✎')),
+        el('button', { class: 'tool-btn', title: 'Edit feature', onclick: () => this.editFeature(f) }, glyph('pencil'))),
     )));
   },
 

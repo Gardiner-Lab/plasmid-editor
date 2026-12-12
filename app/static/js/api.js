@@ -341,7 +341,7 @@ function modal({ title, build, buttons = [], wide = false }) {
   const box = el('div', { class: `modal ${wide ? 'modal-wide' : ''}` },
     el('div', { class: 'modal-head' },
       el('div', { class: 'modal-title', text: title }),
-      el('button', { class: 'modal-close', type: 'button', onclick: close, title: 'Close' }, '×')),
+      el('button', { class: 'modal-close', type: 'button', onclick: close, title: 'Close' }, glyph('close'))),
     body, buttons.length ? foot : null);
   backdrop.appendChild(box);
   backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });

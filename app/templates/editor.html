@@ -24,8 +24,8 @@
     </details>
     <div class="tool-sep"></div>
 
-    <button class="tool-btn tool-btn-icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-    <button class="tool-btn tool-btn-icon" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+    <button class="tool-btn tool-btn-icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/undo.svg') }}" alt=""></button>
+    <button class="tool-btn tool-btn-icon" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/redo.svg') }}" alt=""></button>
     <div class="tool-sep"></div>
 
     <details class="tool-menu" id="menuEdit">
@@ -47,7 +47,7 @@
             <button class="tool-btn" id="btnTranslateSel" title="Translate the selection, showing each amino acid under its codon"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/line.svg') }}" alt=""> Translate selection</button>
             <div class="tool-menu-sep"></div>
             <button class="tool-btn" id="btnRevComp" title="Reverse complement the whole sequence">⇄ Reverse complement</button>
-            <button class="tool-btn" id="btnTopology" title="Switch between circular and linear">↻ Circular / linear</button>
+            <button class="tool-btn" id="btnTopology" title="Switch between circular and linear"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/refresh.svg') }}" alt=""> Circular / linear</button>
             <button class="tool-btn" id="btnOrigin" title="Set the selection start as position 1">Set origin here</button>
         </div>
     </details>
@@ -127,14 +127,14 @@
                     <button class="btn btn-sm btn-secondary" id="btnSilent">Silent sites</button>
                     <button class="btn btn-sm btn-secondary" id="btnPrimer">Design primers</button>
                     <button class="btn btn-sm btn-secondary" id="btnPrimerCheck"
-                            title="Paste primers and see their Tm, GC, hairpins and dimers, alone and together, in a window of its own">Primer analysis ↗</button>
+                            title="Paste primers and see their Tm, GC, hairpins and dimers, alone and together, in a window of its own">Primer analysis <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt=""></button>
                     <button class="btn btn-sm btn-secondary" id="btnPcr">Simulate PCR</button>
                     <button class="btn btn-sm btn-secondary" id="btnBisulfite"
                             title="Primers for bisulfite PCR, for DNA methylation: in the selection, or the whole sequence">Bisulfite primers</button>
                     <button class="btn btn-sm btn-secondary" id="btnLabPrimers" hidden
                             title="The lab's primers (in Lab Stocks) that bind this sequence">Lab primers</button>
                     <button class="btn btn-sm btn-secondary" id="btnBlast"
-                            title="BLAST the selection at NCBI, or the whole sequence when nothing is selected">BLAST ↗</button>
+                            title="BLAST the selection at NCBI, or the whole sequence when nothing is selected">BLAST <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt=""></button>
                 </div>
             </div>
         </div>
@@ -152,7 +152,7 @@
                     <span class="badge badge-gg" id="badgeGG" hidden>Golden Gate</span>
                     <span class="badge badge-moclo" id="badgeMoclo" hidden>In MoClo library</span>
                     <!-- Either opens this sequence's sequencing reads and alignments. -->
-                    <button type="button" class="badge badge-confirmed badge-link" id="badgeConfirmed" hidden>✓ Sequenced</button>
+                    <button type="button" class="badge badge-confirmed badge-link" id="badgeConfirmed" hidden><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/check.svg') }}" alt=""> Sequenced</button>
                     <button type="button" class="badge badge-unsequenced badge-link" id="badgeUnsequenced" hidden
                             title="Not confirmed by sequencing yet: open the Sequencing page to add reads">Not sequenced</button>
                     <span class="badge badge-unsaved" id="badgeUnsaved" hidden>Unsaved changes</span>
@@ -160,7 +160,7 @@
                     <span id="stockChips"></span>
                     <!-- Its family tree in the Seed Bank: the lines made with it, their seeds and plants. -->
                     <a class="badge badge-link" id="badgeTree" target="_blank" rel="noopener" hidden
-                       title="In the Seed Bank: the lines made with this plasmid, their seeds and plants, and the notebook pages about each"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/link.svg') }}" alt=""> Family tree ↗</a>
+                       title="In the Seed Bank: the lines made with this plasmid, their seeds and plants, and the notebook pages about each"><img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/link.svg') }}" alt=""> Family tree <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt=""></a>
                 </div>
             </div>
             <label class="checkbox" title="Mark this sequence as Golden Gate / MoClo compatible">

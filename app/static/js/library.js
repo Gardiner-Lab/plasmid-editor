@@ -174,7 +174,7 @@ const Library = {
               class: 'badge badge-confirmed badge-link', href: url(`/sequencing?sequence=${s.id}`),
               title: `Confirmed and sequenced${s.glycerol_stock ? ` · glycerol stock ${s.glycerol_stock}` : ''}`
                 + `${s.confirmed_clone ? ` · clone ${s.confirmed_clone}` : ''} · click to see the reads`,
-            }, '✓ sequenced')
+            }, glyph('check'), ' sequenced')
           : el('a', {
               class: 'badge badge-unsequenced badge-link', href: url(`/sequencing?sequence=${s.id}`),
               title: 'Not confirmed by sequencing yet: open the Sequencing page to add or judge reads',
@@ -182,16 +182,16 @@ const Library = {
         s.read_count
           ? el('a', { class: 'item-meta', href: url(`/sequencing?sequence=${s.id}`), title: 'View the sequencing alignments' },
               ` ${s.read_count} read${s.read_count === 1 ? '' : 's'}`,
-              s.reads_bad ? el('span', { class: 'verdict-bad', text: ` ✗${s.reads_bad}` }) : null,
-              s.reads_ok ? el('span', { class: 'verdict-ok', text: ` ✓${s.reads_ok}` }) : null)
+              s.reads_bad ? el('span', { class: 'verdict-bad' }, ' ', glyph('close'), s.reads_bad) : null,
+              s.reads_ok ? el('span', { class: 'verdict-ok' }, ' ', glyph('check'), s.reads_ok) : null)
           : null),
       el('td', { class: 'item-meta', text: s.owner || '' }),
       el('td', { class: 'item-meta nowrap', text: localTime(s.updated_at) }),
       el('td', { class: 'nowrap row-actions' },
         el('button', { class: 'tool-btn', title: 'Download GenBank (.gb)',
-          onclick: () => downloadFrom(`/api/sequences/${s.id}/export/genbank`, `${s.name}.gb`).catch((e) => toast(e.message, 'error')) }, '⤓ gb'),
+          onclick: () => downloadFrom(`/api/sequences/${s.id}/export/genbank`, `${s.name}.gb`).catch((e) => toast(e.message, 'error')) }, glyph('save'), ' gb'),
         el('button', { class: 'tool-btn', title: 'Download SnapGene (.dna)',
-          onclick: () => downloadFrom(`/api/sequences/${s.id}/export/snapgene`, `${s.name}.dna`).catch((e) => toast(e.message, 'error')) }, '⤓ dna'),
+          onclick: () => downloadFrom(`/api/sequences/${s.id}/export/snapgene`, `${s.name}.dna`).catch((e) => toast(e.message, 'error')) }, glyph('save'), ' dna'),
         // Its uploader, and their lab lead or lab admin, delete it.
         s.can_delete
           ? el('button', { class: 'tool-btn', title: 'Delete', onclick: () => this.remove(s) }, glyph('trash'))
@@ -211,7 +211,7 @@ const Library = {
       el('td', { class: 'item-meta', text: m.owner === 'system' ? 'toolkit' : (m.owner || m.lab_source || '') }),
       el('td', { class: 'item-meta nowrap', text: m.added ? localTime(m.added) : '' }),
       el('td', { class: 'nowrap row-actions' },
-        el('button', { class: 'tool-btn', title: open, onclick: () => this.importMoclo(m) }, '→ open')));
+        el('button', { class: 'tool-btn', title: open, onclick: () => this.importMoclo(m) }, glyph('open'), ' open')));
   },
 
   async remove(s) {

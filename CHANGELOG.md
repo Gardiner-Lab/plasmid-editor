@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- **Buttons and marks use the suite's icons.** Close, remove, edit, copy, download, undo and redo,
+  previous and next, open in a new tab, and the ticks for sequenced plasmids and judged reads are now
+  Trellis Tools glyphs instead of typed symbols. Arrows for strand and reading direction stay as text.
 
 ## [0.32.0] - 2026-12-11
 ### Changed

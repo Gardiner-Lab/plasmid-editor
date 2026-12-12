@@ -97,9 +97,9 @@ const Cloning = {
         el('span', { class: 'item-meta' }, ` ${fmt(p.sequence.length)} bp`)),
       el('span', { class: 'item-meta nowrap' },
         i > 0 ? el('button', { class: 'tool-btn', title: 'Move up',
-          onclick: () => { [this.picked[i - 1], this.picked[i]] = [this.picked[i], this.picked[i - 1]]; this.renderPicked(); } }, '↑') : null,
+          onclick: () => { [this.picked[i - 1], this.picked[i]] = [this.picked[i], this.picked[i - 1]]; this.renderPicked(); } }, glyph('arrow-up')) : null,
         el('button', { class: 'tool-btn', title: 'Remove',
-          onclick: () => { this.picked.splice(i, 1); this.renderPicked(); } }, '✕')))));
+          onclick: () => { this.picked.splice(i, 1); this.renderPicked(); } }, glyph('close'))))));
     if (this.method === 'ligate') this.renderOptions();
   },
 

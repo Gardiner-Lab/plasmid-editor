@@ -182,7 +182,7 @@ const Sequencing = {
       label: (s) => s.name,
       render: (s, query) => el('div', {},
         el('div', { class: 'combo-name' }, highlight(s.name, query),
-          s.confirmed ? el('span', { class: 'confirmed-tick', title: 'Confirmed and sequenced' }, ' ✓') : null,
+          s.confirmed ? el('span', { class: 'confirmed-tick', title: 'Confirmed and sequenced' }, ' ', glyph('check')) : null,
           this.open.has(s.id) ? el('span', { class: 'combo-open', title: 'Open in a tab of the editor' }, 'open in the editor') : null),
         el('div', { class: 'combo-meta' },
           el('span', {}, `${fmt(s.length)} bp`),
@@ -527,7 +527,7 @@ const Sequencing = {
       r.verdict ? el('span', {
         class: r.verdict === 'sufficient' ? 'verdict-ok' : 'verdict-bad',
         title: r.verdict === 'sufficient' ? 'Judged sufficient' : 'Judged not sufficient',
-      }, r.verdict === 'sufficient' ? '✓' : '✗') : null,
+      }, glyph(r.verdict === 'sufficient' ? 'check' : 'close')) : null,
       this.statusBadge(r),
       // The plasmid's owner, their lab lead or lab admin, and whoever uploaded the read.
       (r.can_remove ?? this.reference.can_change)
@@ -766,7 +766,7 @@ const Sequencing = {
         class: 'btn btn-sm btn-secondary', href: blastUrl, target: '_blank', rel: 'noopener',
         title: len < 20 ? 'Very short: BLAST may find nothing meaningful' : 'Search NCBI nucleotide BLAST with these bases',
         onclick: () => { if (len > 6000) copy(s.seq, 'Sequence (too long for the link: paste it into BLAST)'); },
-      }, 'BLAST ↗'),
+      }, 'BLAST ', glyph('external')),
     ];
     if (s.kind === 'unaligned' && a.mapped && (s.side === 'before' || s.side === 'after') && this.reference.can_change) {
       actions.push(el('button', {
@@ -1049,8 +1049,8 @@ const Sequencing = {
       return el('div', { class: 'hint', style: 'margin:.5rem 0 .75rem' },
         read.clone_number ? `Clone ${read.clone_number} · ` : '',
         read.verdict
-          ? `${read.verdict === 'sufficient' ? '✓ sufficient' : '✗ not sufficient'}`
-            + (read.verdict_by ? ` (judged by ${read.verdict_by})` : '')
+          ? [glyph(read.verdict === 'sufficient' ? 'check' : 'close'), read.verdict === 'sufficient' ? ' sufficient' : ' not sufficient',
+            read.verdict_by ? ` (judged by ${read.verdict_by})` : '']
           : 'Not judged yet');
     }
     // Saved on its own, on Enter or on leaving the box: which colony a read came from is not a
@@ -1108,12 +1108,12 @@ const Sequencing = {
             clone.value = cloneNumber;
             return judge('sufficient', { glycerol_stock: stock, clone_number: cloneNumber });
           }),
-      }, '✓ Alignment is sufficient'),
+      }, glyph('check'), ' Alignment is sufficient'),
       el('button', {
         class: `btn btn-sm ${read.verdict === 'insufficient' ? '' : 'btn-secondary'}`,
         'aria-pressed': read.verdict === 'insufficient' ? 'true' : 'false',
         onclick: () => tryJudge('insufficient'),
-      }, '✗ Not sufficient'),
+      }, glyph('close'), ' Not sufficient'),
       read.verdict
         ? el('button', {
             class: 'tool-btn', title: 'Clear this judgement',
@@ -1275,7 +1275,7 @@ const Sequencing = {
           el('span', { class: 'hint' },
             ` · ${c.mapped_reads} of ${c.reads} read(s) aligned · ${fmt(c.covered_bases)} bp covered (${c.covered_percent}%)`),
           c.clean
-            ? el('span', { class: 'badge badge-confirmed', style: 'margin-left:.4rem' }, '✓ clean where covered')
+            ? el('span', { class: 'badge badge-confirmed', style: 'margin-left:.4rem' }, glyph('check'), ' clean where covered')
             : el('span', { class: 'badge', style: 'margin-left:.4rem' },
               `${c.real_differences} real difference${c.real_differences === 1 ? '' : 's'}`),
           c.disputed
@@ -1362,7 +1362,7 @@ const Sequencing = {
         }),
       }, 'History'),
       seq.confirmed
-        ? el('span', { class: 'badge badge-confirmed' }, '✓ Confirmed and sequenced')
+        ? el('span', { class: 'badge badge-confirmed' }, glyph('check'), ' Confirmed and sequenced')
         : el('span', { class: 'badge' }, 'Not yet confirmed'));
 
     const parts = [];
@@ -1452,9 +1452,9 @@ const Sequencing = {
     const only = el('input', { type: 'checkbox', onchange: () => view.showOnlyDifferences(only.checked) });
     nav.bar = el('div', { class: 'diff-nav' },
       el('button', { class: 'btn btn-sm btn-secondary', type: 'button', title: 'Previous difference',
-                     onclick: () => nav.go(nav.at - 1) }, '◀ Previous'),
+                     onclick: () => nav.go(nav.at - 1) }, glyph('chevron-left'), ' Previous'),
       el('button', { class: 'btn btn-sm btn-secondary', type: 'button', title: 'Next difference',
-                     onclick: () => nav.go(nav.at + 1) }, 'Next ▶'),
+                     onclick: () => nav.go(nav.at + 1) }, 'Next ', glyph('chevron-right')),
       status,
       el('label', { class: 'choice diff-only', title: 'Hide the lines where the read matches the reference' },
         only, 'Only lines with differences'),

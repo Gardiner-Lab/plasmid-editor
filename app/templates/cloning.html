@@ -13,12 +13,12 @@
                parts library and overhang compatibility checking. #}
             <a class="tool-btn" href="{{ moclo.assembly }}"
                title="Golden Gate assembly is planned in the MoClo Library Tool">
-                Golden Gate ↗
+                Golden Gate <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt="">
             </a>
         {% else %}
             <button class="tool-btn" disabled
                     title="Golden Gate assembly lives in the MoClo Library Tool. Set MOCLO_BASE_URL to link to it.">
-                Golden Gate ↗
+                Golden Gate <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt="">
             </button>
         {% endif %}
     </div>

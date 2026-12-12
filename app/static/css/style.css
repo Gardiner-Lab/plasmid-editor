@@ -66,6 +66,8 @@ a:hover { text-decoration: underline; }
 .btn-danger:hover:not(:disabled) { background: #9a1d14; }
 .btn-sm { padding: .25rem .6rem; font-size: .8125rem; }
 .btn-group { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+/* A plain .btn is solid green (and .btn-danger red), as are the verdict buttons while pressed: white glyphs. */
+.btn:not(.btn-secondary) > .tt-glyph { filter: brightness(0) invert(1); }
 
 label, .field-label { display: block; font-size: .8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: .25rem; }
 /* A radio button or checkbox with its text, side by side with others. */
@@ -194,7 +196,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* A toggle that is on is ticked, since in a list it cannot be shown by a filled background
    without looking like the item is merely hovered. */
 .tool-menu-pop .tool-btn.on { background: none; color: var(--tt-green-ink); font-weight: 600; }
-.tool-menu-pop .tool-btn.on::after { content: '✓'; margin-left: auto; padding-left: .6rem; }
+.tool-menu-pop .tool-btn.on::after { content: ''; margin-left: auto; padding-left: .6rem; width: 1.15em; height: 1.15em; flex: none;
+    background: url('../trellis/glyphs/check.svg') right center / 1.15em no-repeat; }
 .tool-menu-sep { height: 1px; background: var(--border-color); margin: .25rem .3rem; }
 .tool-key { margin-left: auto; padding-left: 1rem; font-size: .72rem; color: var(--text-secondary); }
 .tool-menu-row {

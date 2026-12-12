@@ -483,7 +483,7 @@ def test_cloning_sends_golden_gate_to_the_moclo_tool(monkeypatch, tmp_dbs):
     # The other three methods stay here.
     for method in ('gibson', 'ligate', 'recombine'):
         assert f'data-method="{method}"' in html
-    assert 'MoClo ↗' in c.get('/editor').get_data(as_text=True)
+    assert 'MoClo <img class="tt-glyph"' in c.get('/editor').get_data(as_text=True)
 
 
 def test_moclo_links_use_an_absolute_base(monkeypatch, tmp_dbs):
@@ -500,7 +500,7 @@ def test_moclo_links_hidden_when_not_configured(monkeypatch, tmp_dbs):
     html = c.get('/cloning').get_data(as_text=True)
     assert 'href="/assembly"' not in html
     assert 'Set <code>MOCLO_BASE_URL</code>' in html, 'explains why the link is missing'
-    assert 'MoClo tool ↗' not in c.get('/editor').get_data(as_text=True)
+    assert 'MoClo <img class="tt-glyph"' not in c.get('/editor').get_data(as_text=True)
 
 
 def test_suite_launch_page_link(monkeypatch, tmp_dbs):

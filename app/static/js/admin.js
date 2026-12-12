@@ -95,7 +95,7 @@ const Admin = {
         ' ',
         el('button', { class: 'btn btn-sm btn-secondary', type: 'button', disabled: lab.members > 0,
                        title: lab.members ? 'Only a lab without members can be removed' : 'Remove this lab',
-                       onclick: () => this.deleteLab(lab) }, '✕')));
+                       onclick: () => this.deleteLab(lab) }, glyph('trash'))));
   },
 
   userRow(u) {

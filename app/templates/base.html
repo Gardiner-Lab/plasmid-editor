@@ -30,7 +30,7 @@
         <nav class="tt-links">
             {% if suite_dashboard %}<a href="{{ suite_dashboard }}">Dashboard</a>{% endif %}
             {# MoClo may be a separate deployment (MOCLO_BASE_URL), which the tool switcher cannot know. #}
-            {% if moclo.enabled %}<a href="{{ moclo.library }}">MoClo ↗</a>{% endif %}
+            {% if moclo.enabled %}<a href="{{ moclo.library }}">MoClo <img class="tt-glyph" src="{{ url_for('static', filename='trellis/glyphs/external.svg') }}" alt=""></a>{% endif %}
             <a href="{{ url_for('help_page') }}">Help</a>
             <a href="{{ url_for('about_page') }}">About</a>
         </nav>
