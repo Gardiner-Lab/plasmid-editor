@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Keyboard shortcuts to move between the tools**, for a macropad or the keyboard: Ctrl+Shift+1 to
+  Ctrl+Shift+9 open the suite's tools in the order of the icons in the top bar, Ctrl+Shift+0 the suite's front
+  page (Control+Shift on a Mac). They work while typing too; each icon's tip shows its shortcut.
+
 ### Changed
 - **Designed primer pairs are cards.** Each pair is one card, with its product, ΔTm and dimer at the top and
   the forward and reverse primers under it, each sequence on one line, so it is clear which primers go together.
