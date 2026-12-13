@@ -24,7 +24,7 @@ const Ladders = {
   async fill(select) {
     const keep = select.value || this.remembered() || 'standard:1 kb ladder';
     const { standard, made } = await this.load(true);
-    select.replaceChildren(
+    fillIn(select, 
       el('optgroup', { label: 'Standard' }, standard.map((l) => el('option', { value: l.id, text: l.name }))),
       made.length ? el('optgroup', { label: 'Made in your chair group' },
         made.map((l) => el('option', { value: l.id, text: `${l.name} · ${l.created_by || ''}` }))) : null);

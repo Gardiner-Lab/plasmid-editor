@@ -94,7 +94,7 @@ const TmSettings = {
             fields[key].disabled = off;
             if (off) fields[key].value = '';
           }
-          about.replaceChildren(TmSettings.aboutLine(preset.tm), m === 'oligocalc'
+          fillIn(about, TmSettings.aboutLine(preset.tm), m === 'oligocalc'
             ? el('div', {}, 'OligoCalc has no correction for magnesium or dNTPs.') : null);
         };
         body.append(
@@ -303,7 +303,7 @@ const Primers = {
     const site = p.unplaced ? null : { strand: p.strand, start: p.start, end: p.end, label };
     // Where else it binds on this sequence: its last 15 nt matching exactly.
     const others = (r.sites || []).filter((s) => !(site && s.strand === p.strand && s.start === p.start && s.end === p.end));
-    out.replaceChildren(
+    fillIn(out, 
       el('p', {}, el('b', {}, this.summary(r))),
       p.edited ? el('p', { class: p.unplaced ? 'alert alert-warning' : 'hint' }, p.unplaced
         ? 'As edited, its 3′ end no longer matches this sequence (its last 15 nt matching exactly), so it is not placed on it.'
@@ -353,6 +353,7 @@ const Primers = {
     const sel = Editor.view.selection;
     if (!sel || Editor.view.selectionLength() < 40) { toast('Select the region to amplify (at least 40 bp)', 'error'); return; }
     const n = doc.sequence.length;
+    const MAX_LEN = 30;   // the longest primer allowed, to start with
     const num = (id, value, attrs = {}) => el('input', { type: 'number', id, value, ...attrs });
     modal({
       title: 'Design primers',
@@ -365,13 +366,17 @@ const Primers = {
           TmSettings.control(),
           el('div', { class: 'field-row' },
             el('div', { class: 'field' }, el('label', { for: 'dpFFrom' }, 'Forward starts between'),
-              el('div', { class: 'inline-pair' }, num('dpFFrom', sel.start + 1, { min: 1, max: n }), ' and ', num('dpFTo', sel.start + 1, { min: 1, max: n }))),
+              el('div', { class: 'inline-pair' }, num('dpFFrom', sel.start + 1, { min: 1, max: n }), ' and ',
+                num('dpFTo', Math.min(n, sel.start + MAX_LEN), { min: 1, max: n }))),
             el('div', { class: 'field' }, el('label', { for: 'dpRFrom' }, 'Reverse ends between'),
-              el('div', { class: 'inline-pair' }, num('dpRFrom', sel.end, { min: 1, max: n }), ' and ', num('dpRTo', sel.end, { min: 1, max: n })))),
+              el('div', { class: 'inline-pair' }, num('dpRFrom', Math.max(1, sel.end - MAX_LEN + 1), { min: 1, max: n }), ' and ',
+                num('dpRTo', sel.end, { min: 1, max: n })))),
+          el('p', { class: 'hint', id: 'dpWindowNote' }, 'Each window spans at least the longest primer allowed.'),
           el('div', { class: 'field-row' },
             el('div', { class: 'field' }, el('label', { for: 'dpTm' }, 'Target Tm (°C)'), num('dpTm', '55', { step: '0.5' })),
             el('div', { class: 'field' }, el('label', { for: 'dpMin' }, 'Length'),
-              el('div', { class: 'inline-pair' }, num('dpMin', '18', { min: 8, max: 60 }), ' to ', num('dpMax', '30', { min: 8, max: 60 }))),
+              el('div', { class: 'inline-pair' }, num('dpMin', '18', { min: 8, max: 60 }), ' to ',
+                num('dpMax', String(MAX_LEN), { min: 8, max: 60, onchange: () => widen() }))),
             el('div', { class: 'field' }, el('label', { for: 'dpGcMin' }, 'GC %'),
               el('div', { class: 'inline-pair' }, num('dpGcMin', '40', { min: 0, max: 100 }), ' to ', num('dpGcMax', '60', { min: 0, max: 100 }))),
             el('div', { class: 'field' }, el('label', { for: 'dpEnd' }, "3′ end"),
@@ -398,8 +403,33 @@ const Primers = {
           document.getElementById('dpTm').value = '';
         });
 
+        /**
+         * A window narrower than the longest primer allowed (one position, say, or "between 1 and 1")
+         * leaves the designer almost nowhere to put a primer: widen each one to at least that many
+         * positions, the forward towards the inside of the region and the reverse likewise, and say so.
+         */
+        const widen = () => {
+          const field = (id) => document.getElementById(id);
+          const len = Math.max(1, Number(field('dpMax').value) || MAX_LEN);
+          const changed = [];
+          const ff = Number(field('dpFFrom').value) || 1;
+          if ((Number(field('dpFTo').value) || 0) - ff + 1 < len) {
+            field('dpFTo').value = Math.min(n, ff + len - 1);
+            changed.push('forward');
+          }
+          const rt = Number(field('dpRTo').value) || n;
+          if (rt - (Number(field('dpRFrom').value) || 0) + 1 < len) {
+            field('dpRFrom').value = Math.max(1, rt - len + 1);
+            changed.push('reverse');
+          }
+          field('dpWindowNote').textContent = changed.length
+            ? `The ${changed.join(' and ')} window${changed.length > 1 ? 's were' : ' was'} widened to ${len} positions, the longest primer allowed.`
+            : 'Each window spans at least the longest primer allowed.';
+        };
+
         const run = async () => {
           const out = document.getElementById('dpOut');
+          widen();
           out.replaceChildren(el('span', { class: 'spin' }));
           const v = (id) => document.getElementById(id).value;
           const existing = v('dpExisting').toUpperCase().replace(/[^ACGTRYKMSWBDHVN]/g, '');
@@ -449,27 +479,29 @@ const Primers = {
       return;
     }
     const detail = el('div', { style: 'margin-top:.6rem' });
-    const rows = res.pairs.map((pair, i) => el('tr', { class: 'clickable', onclick: (e) => choose(i, e.currentTarget) },
-      el('td', {}, el('input', { type: 'radio', name: 'dpPair', checked: i === 0 })),
-      el('td', { class: 'mono' }, pair.forward.full),
-      el('td', {}, `${pair.forward.tm} °C · ${pair.forward.gc}%`),
-      el('td', { class: 'mono' }, pair.reverse.full),
-      el('td', {}, `${pair.reverse.tm} °C · ${pair.reverse.gc}%`),
-      el('td', {}, `${fmt(pair.product_length)} bp`),
-      el('td', {}, `${pair.tm_difference} °C`),
-      el('td', {}, pair.heterodimer_tm ? `${pair.heterodimer_tm} °C` : 'none')));
-    const choose = (i, row) => {
-      rows.forEach((r) => r.querySelector('input').checked = false);
-      (row || rows[i]).querySelector('input').checked = true;
+    // One card per pair, so the two primers that go together read as one thing; each sequence on one line.
+    const primerLine = (arrow, label, p) => el('div', { class: 'dp-primer' },
+      el('span', { class: 'dp-dir' }, `${arrow} ${label}`),
+      el('span', { class: 'mono dp-seq' }, p.full),
+      el('span', { class: 'dp-stats' }, `${p.tm ?? '–'} °C · ${p.gc}%`));
+    const cards = res.pairs.map((pair, i) => el('label', { class: 'dp-card' },
+      el('div', { class: 'dp-card-head' },
+        el('input', { type: 'radio', name: 'dpPair', checked: i === 0, onchange: () => choose(i) }),
+        el('b', {}, `Pair ${i + 1}`),
+        el('span', { class: 'hint' }, [`${fmt(pair.product_length)} bp product`, `ΔTm ${pair.tm_difference} °C`,
+          `dimer ${pair.heterodimer_tm ? `${pair.heterodimer_tm} °C` : 'none'}`].join(' · '))),
+      primerLine('→', 'Forward', pair.forward),
+      primerLine('←', 'Reverse', pair.reverse)));
+    const choose = (i) => {
+      cards.forEach((c, j) => { c.classList.toggle('selected', i === j); c.querySelector('input').checked = i === j; });
       this.pairDetail(detail, doc, res, res.pairs[i], { ftail, rtail });
     };
-    out.replaceChildren(
+    fillIn(out, 
       res.existing ? el('p', { class: 'hint' }, `Your primer binds ${fmt(res.existing.start + 1)}–${fmt(res.existing.end)} as the `
         + `${res.existing.strand === 1 ? 'forward' : 'reverse'} primer${res.existing.sites > 1 ? ` (the nearest of ${res.existing.sites} places it binds)` : ''}; `
         + `its partner aims at Tm ${res.options.target_tm} °C.`) : null,
-      el('div', { class: 'table-wrap' }, el('table', { class: 'dp-pairs' },
-        el('thead', {}, el('tr', {}, ['', 'Forward 5′→3′', 'Tm · GC', 'Reverse 5′→3′', 'Tm · GC', 'Product', 'ΔTm', 'Dimer'].map((h) => el('th', {}, h)))),
-        el('tbody', {}, rows))),
+      el('p', { class: 'hint' }, 'Sequences 5′→3′, best pair first.'),
+      el('div', { class: 'dp-pairs' }, cards),
       detail);
     choose(0);
   },

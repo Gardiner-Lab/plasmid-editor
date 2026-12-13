@@ -82,7 +82,7 @@ const Stocks = {
         build: (body) => {
           const choice = (value, label, checked) => el('label', { class: 'checkbox' },
             el('input', { type: 'radio', name: 'addHow', value, checked }), el('span', {}, label));
-          body.append(
+          appendIn(body, 
             el('p', {}, 'A plasmid is usually kept as more than one stock — the cloning strain and the '
               + 'one it was moved into. Record another for ', el('b', { text: plasmid.name }), '.'),
             stocks ? choice('new', "A new glycerol stock in Lab Stocks, with the lab's next number", true) : null,
@@ -262,6 +262,19 @@ function toast(message, kind = 'info', ms = 4000) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * The DOM's own replaceChildren and append write a null or false child as the words "null" and
+ * "false". These skip them, as el() does, for content with optional parts ("x ? el(...) : null").
+ */
+const fillIn = (node, ...children) => {
+  node.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+};
+const appendIn = (node, ...children) => {
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+};
 
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);

@@ -1453,7 +1453,7 @@ const Editor = {
   renderEnzymeChoices() {
     const sel = document.getElementById('enzymeSet');
     const option = (value, label, count) => el('option', { value, text: `${label} (${count})` });
-    sel.replaceChildren(
+    fillIn(sel, 
       el('optgroup', { label: 'Sets' },
         ...Object.entries(this.enzymeSets).map(([name, list]) => option(name, name, list.length))),
       this.enzymeLists.length ? el('optgroup', { label: 'My lists' },

@@ -210,7 +210,7 @@ const Tools = {
           });
           const others = lanes.filter((l) => l.doc !== doc).length;
           const ladder = res.ladder.label;
-          gelBox.replaceChildren(
+          fillIn(gelBox, 
             this.gelView(res),
             NOTEBOOK ? el('div', { class: 'gel-notebook' },
               el('button', {

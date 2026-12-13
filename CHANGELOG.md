@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- **Designed primer pairs are cards.** Each pair is one card, with its product, ΔTm and dimer at the top and
+  the forward and reverse primers under it, each sequence on one line, so it is clear which primers go together.
+
+### Fixed
+- Design primers' windows started one position wide ("Forward starts between 1 and 1"), leaving the designer
+  almost nowhere to put a primer. Each window now spans at least the longest primer allowed, and is widened to
+  it, with a note, if made narrower.
+- The word "null" no longer shows where an optional part is left out, such as when no primer of your own was
+  chosen to pair with.
 
 ## [0.33.0] - 2026-12-12
 ### Changed

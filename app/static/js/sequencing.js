@@ -1145,7 +1145,7 @@ const Sequencing = {
       build: (body) => {
         const choice = (value, label, checked) => el('label', { class: 'checkbox' },
           el('input', { type: 'radio', name: 'glyHow', value, checked }), el('span', {}, label));
-        body.append(
+        appendIn(body, 
           el('p', {}, onConfirm ? 'Judging this alignment sufficient confirms ' : 'The alignment is good, so ',
             el('b', { text: seq.name }),
             onConfirm ? ' as sequenced. Record the glycerol stock the clone is kept as.'

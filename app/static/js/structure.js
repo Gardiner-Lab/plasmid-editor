@@ -324,7 +324,7 @@ const Structure = {
         const res = await this.fetch(forward, reverse, bisulfite);
         const all = this.list(res);
         const top = Math.max(...all.map(([, r]) => (r ? r.tm : -Infinity)));
-        body.replaceChildren(
+        fillIn(body, 
           el('p', { class: 'hint' }, 'The most stable structure of each kind primer3 finds, paired bases joined '
             + '(thicker for G–C). Below about 40 °C, well under the annealing temperature, they seldom matter.'),
           ...all.map(([t, r]) => this.figure(t, r, r && r.tm === top && top > -Infinity)),
